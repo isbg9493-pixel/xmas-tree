@@ -66,9 +66,9 @@ try:
     print('B edits A item:', pg.frame(url=lambda u:'uid=B' in u).evaluate(f"FB.get('classes/{code}/items/{oid}').then(v=>{{v.x=0.5;return FB.set('classes/{code}/items/{oid}',v)}}).then(()=> 'WROTE', ()=> 'DENIED')"))
     # B gift + card
     B.locator('.act-gift').click(); B.locator('#file').set_input_files('test_gift.png'); time.sleep(1); B.locator('#gto').select_option('01')
-    bb=B.locator('#pb').bounding_box(); B.locator('#pb').click(position={'x':bb['width']*0.62,'y':bb['height']*0.9}); time.sleep(0.2); B.locator('#send').click(); time.sleep(0.6)
+    B.locator('#send').click(); time.sleep(0.6)
     B.locator('.act-card').click(); B.locator('#txt').fill('메리 크리스마스! 모두 고마워 🎄'); bb=B.locator('#pb').bounding_box(); B.locator('#pb').click(position={'x':bb['width']*0.15,'y':bb['height']*0.3}); B.locator('#send').click(); time.sleep(0.6)
-    B.locator('.act-stk').click(); B.locator('.sk').nth(3).click(); bb=B.locator('#pb').bounding_box(); B.locator('#pb').click(position={'x':bb['width']*0.85,'y':bb['height']*0.2}); B.locator('#send').click(); time.sleep(0.6)
+    B.locator('.act-stk').click(); B.locator('.sk').nth(3).click(); B.locator('#send').click(); time.sleep(0.6)
     # B writes letter to A
     B.locator('.tabs button[data-tab=home]').click(); time.sleep(0.3); B.locator('#write').click(); B.locator('#to').select_option('01')
     B.locator('#ltxt').fill('야 바보야'); B.locator('#lsend').click(); time.sleep(0.2); print('badword:', B.locator('#lerr').inner_text())
@@ -133,10 +133,17 @@ try:
     print('orn face saved:', [v.get('f') for v in pg.evaluate('window.__DB.data')['classes'][code]['items'].values() if v['t']=='orn'])
     pg.wait_for_timeout(3000); vf=pg.frame(url=lambda u:'tree.html' in u)
     # 오너먼트 40개 몰아 넣기(교사 권한) → 자동 배치 확인
-    pg.frame(url=lambda u:'teacher.html' in u).evaluate("""(code)=>FB.get('classes/'+code+'/items').then(all=>{const src=Object.values(all).find(v=>v.t==='orn');const up={};const cols=['#e53935','#1e88e5','#fdd835','#8e24aa','#43a047'];for(let i=0;i<40;i++){const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');x.fillStyle=cols[i%5];x.beginPath();x.arc(32,32,28,0,7);x.fill();up['zz'+(100+i)]={...src,img:c.toDataURL(),at:Date.now()+i,x:0.5,y:0.5};}return FB.update('classes/'+code+'/items',up)})""", code)
+    pg.frame(url=lambda u:'teacher.html' in u).evaluate("""(code)=>FB.get('classes/'+code+'/items').then(all=>{const src=Object.values(all).find(v=>v.t==='orn');const up={};const cols=['#e53935','#1e88e5','#fdd835','#8e24aa','#43a047'];const g=Object.values(all).find(v=>v.t==='gift'),k=Object.values(all).find(v=>v.t==='stk');for(let i=0;i<15;i++){up['zg'+(100+i)]={...g,at:Date.now()+i};up['zk'+(100+i)]={...k,e:['⭐','⛄','🦌','🔔','❄️'][i%5],at:Date.now()+i};}for(let i=0;i<40;i++){const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');x.fillStyle=cols[i%5];x.beginPath();x.arc(32,32,28,0,7);x.fill();up['zz'+(100+i)]={...src,img:c.toDataURL(),at:Date.now()+i,x:0.5,y:0.5};}return FB.update('classes/'+code+'/items',up)})""", code)
     pg.wait_for_timeout(3000)
     if '광장' in vf.locator('#bMap').inner_text(): vf.evaluate("document.getElementById('bMap').click()"); pg.wait_for_timeout(3500)
     pg.locator('#v').screenshot(path='w6_tv.png')
+    # 👪 학부모 감상 페이지 (이름 숨김): QR 없음, 편지 수 없음
+    pg.evaluate(f"document.getElementById('v').src='/tree.html?uid=P&c={code}&view=1&nm=0'"); pg.wait_for_timeout(5000)
+    pf=pg.frame(url=lambda u:'view=1' in u)
+    print('view: qr hidden', pf.locator('#join').is_hidden(), 'title', pf.locator('#title').inner_text())
+    pg.locator('#v').screenshot(path='w7_view.png')
+    pf.evaluate("document.getElementById('bMap').click()"); pg.wait_for_timeout(3500)
+    pg.locator('#v').screenshot(path='w8_viewmap.png')
     fa.locator('.w3b[data-a=home]').click(); pg.wait_for_timeout(1500)
     # 봉투 누르기: 화면 가운데 위쪽(트리) 여러 곳을 눌러 편지 창이 뜨는지
     cv=fa.locator('#w3wrap canvas').bounding_box(); ep=fa.evaluate("S.w3.envPoint()"); print('env point', ep)

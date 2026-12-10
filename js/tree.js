@@ -12,6 +12,17 @@
  */
 'use strict';
 
+/* 👪 감상 페이지(학부모용): tree.html?c=코드&view=1  — 보기만. 입장 QR 없음, 편지 소식·봉투 수 없음.
+ *    &nm=0 이면 이름도 숨김(작품 이름표·카드 보낸 사람·집 이름 → '1번' 같은 번호) */
+var VIEW = qs('view') === '1', NONAME = VIEW && qs('nm') === '0';
+function maskItems(items) {
+  if (!NONAME) return items || {};
+  var out = {}; Object.keys(items || {}).forEach(function (id) { var it = Object.assign({}, items[id]); it.n = Number(it.no) + '번'; out[id] = it; }); return out;
+}
+function maskRoster(r) {
+  if (!NONAME) return r || {};
+  var out = {}; Object.keys(r || {}).forEach(function (no) { out[no] = { n: Number(no) + '번' }; }); return out;
+}
 var V = { p3: null, c: '', meta: null, items: {}, shown: {}, first: true, roster: {}, deliv: {}, mailbox: {}, seenD: null, seenM: null, view: 'plaza', names: store('xt_tv_names') !== false, queue: [], busy: false };
 
 fbReady.then(start, fbFail);
@@ -20,19 +31,26 @@ function start() {
   var c = (qs('c') || '').replace(/\D/g, '');
   if (c.length !== 4) return askCode();
   V.c = c;
+  if (VIEW) {
+    // 감상 페이지: 입장 QR·이름표 버튼 숨김, 화면 위에 '감상' 표시
+    document.body.classList.add('viewmode');
+    ['bQr', 'join'].forEach(function (id) { if ($(id)) $(id).classList.add('hidden'); });
+    if (NONAME) { V.names = false; if ($('bName')) $('bName').classList.add('hidden'); }
+  }
   $('board').innerHTML = boardSkeleton('<canvas id="snow"></canvas><div class="fxl" id="fxl"></div>');
   $('board').classList.toggle('names', V.names);
   snow();
   FB.on('classes/' + c + '/meta', function (m) {
     V.meta = m;
     if (!m) { $('title').textContent = '없는 학급이에요'; return; }
-    $('title').textContent = m.name + ' 크리스마스트리';
+    $('title').textContent = m.name + ' 크리스마스트리' + (VIEW ? ' 👪 감상' : '');
     $('lock').classList.toggle('hidden', !m.locked);
   });
-  FB.on('classes/' + c + '/items', function (it) { V.items = it || {}; sync(); });
-  FB.on('classes/' + c + '/roster', function (r) { V.roster = r || {}; renderMap(); });
+  FB.on('classes/' + c + '/items', function (it) { V.items = maskItems(it); sync(); });
+  FB.on('classes/' + c + '/roster', function (r) { V.roster = maskRoster(r); renderMap(); });
   FB.on('classes/' + c + '/deliv', function (d) { V.deliv = d || {}; newsDeliv(); renderMap(); });
-  FB.on('classes/' + c + '/mailbox', function (m) { V.mailbox = m || {}; newsMail(); renderMap(); });
+  // 편지는 감상 페이지에 아무것도 나오지 않는다(봉투 수·도착 소식도 X)
+  if (!VIEW) FB.on('classes/' + c + '/mailbox', function (m) { V.mailbox = m || {}; newsMail(); renderMap(); });
   $('bMap').onclick = function () {
     V.view = V.view === 'plaza' ? 'map' : 'plaza';
     if (V.p3) { V.p3.setView(V.view); renderCardWall(); }
@@ -162,7 +180,7 @@ function snow() {
 /* ── 🗺 마을 지도: 광장 트리 둘레에 집을 타원으로 배치 ── */
 function cnt(obj) { return Object.keys(obj || {}).length; }
 function renderMap(bounce) {
-  if (V.p3) { V.p3.setVillages(V.roster, V.mailbox, V.deliv); if (bounce) V.p3.bounceHouse(bounce); return; }
+  if (V.p3) { V.p3.setVillages(V.roster, VIEW ? null : V.mailbox, V.deliv); if (bounce) V.p3.bounceHouse(bounce); return; }
   var m = $('map'); if (!m || V.view !== 'map') return;
   var nos = Object.keys(V.roster).sort(), n = nos.length || 1;
   var html = '<div class="sky"></div><div class="ground"></div>' +
@@ -171,7 +189,7 @@ function renderMap(bounce) {
     var a = -Math.PI / 2 + (i + 0.5) * 2 * Math.PI / n;
     var x = 50 + Math.cos(a) * 41, y = 50 + Math.sin(a) * 37;
     return '<div class="mh' + (bounce === no ? ' bounce' : '') + '" data-no="' + no + '" style="left:' + x + '%;top:' + y + '%">' + houseSVG(no) +
-      '<b>' + esc(V.roster[no].n) + '</b><small>💌 ' + cnt(V.mailbox[no]) + ' · 🎁 ' + cnt(V.deliv[no]) + '</small></div>';
+      '<b>' + esc(V.roster[no].n) + '</b><small>' + (VIEW ? '' : '💌 ' + cnt(V.mailbox[no]) + ' · ') + '🎁 ' + cnt(V.deliv[no]) + '</small></div>';
   }).join('');
   m.innerHTML = html;
 }
@@ -227,7 +245,7 @@ function start3D() {
     V.p3 = window.createPlaza($('p3'), { names: V.names, onCard: bigCard, cards: false });
     $('board').classList.add('hidden'); $('map').classList.add('hidden');
     V.p3.setItems(V.items, { animate: false });
-    V.p3.setVillages(V.roster, V.mailbox, V.deliv);
+    V.p3.setVillages(V.roster, VIEW ? null : V.mailbox, V.deliv);
     if (V.view === 'map') V.p3.setView('map');
     renderCardWall();
   } catch (e) {

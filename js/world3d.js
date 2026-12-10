@@ -12,7 +12,7 @@
  *  화면 버튼·창(편지 읽기, 올리기 등)은 student.js가 맡고, 이 파일은 cb(콜백)로 알려 주기만 한다.
  */
 import * as THREE from 'three';
-import { buildOutdoor, makeRenderer, makeStar, makeBulbs, makeCanvasTex, roundRect, makeSnow, ROOF, FONT, HOUSE_S, TREE_R } from './plaza3d.js?v=20261210k';
+import { buildOutdoor, makeRenderer, makeStar, makeBulbs, makeCanvasTex, roundRect, makeSnow, ROOF, FONT, HOUSE_S, TREE_R } from './plaza3d.js?v=20261210m';
 
 const EYE = 1.6, SPEED = 7, WORLD_R = 46;
 

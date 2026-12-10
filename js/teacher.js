@@ -194,6 +194,7 @@ function renderReports(p) {
 function renderSet(p) {
   var m = T.meta || {}, L = m.lim || {};
   var stu = pageURL('index.html', { c: T.c }), tv = pageURL('tree.html', { c: T.c });
+  var par = pageURL('tree.html', { c: T.c, view: 1 }), parNo = pageURL('tree.html', { c: T.c, view: 1, nm: 0 });
   p.innerHTML = '<div class="grid2">' +
     '<section class="card"><h2>진행</h2>' +
     tog('open', '작품 제출 열기', '끄면 학생이 새로 올리거나 뺄 수 없어요.', m.open === true) +
@@ -205,12 +206,17 @@ function renderSet(p) {
     '<section class="card"><h2>주소</h2>' +
     '<p><b>학생(아이패드)</b></p><div class="qrrow"><div id="qr"></div><div><code class="url">' + esc(stu) + '</code><button class="btn sm" id="cpS">주소 복사</button></div></div>' +
     '<p><b>교실 TV 트리</b></p><div class="row"><a class="btn red" href="' + esc(tv) + '" target="_blank">📺 TV 트리 열기</a><button class="btn sm" id="cpT">주소 복사</button></div>' +
+    '<p><b>👪 학부모 감상 페이지</b> <span class="muted small">보기만 할 수 있어요. 편지는 내용·봉투 수·도착 소식까지 하나도 안 나와요.</span></p>' +
+    '<div class="row"><a class="btn" href="' + esc(par) + '" target="_blank">👀 미리 보기</a><button class="btn sm" id="cpP">주소 복사</button><button class="btn sm ghost" id="cpPn">이름 숨긴 주소 복사</button></div>' +
+    '<p class="muted small">이름 숨긴 주소는 작품·카드·집 이름이 \'3번\'처럼 번호로 나와요. 주소를 아는 사람은 누구나 볼 수 있으니 알림장·학급 밴드 등 학부모님께만 보내 주세요.</p>' +
     '<h3 class="danger">학급 지우기</h3><p class="muted small">명단·작품·편지가 모두 지워져요. 되돌릴 수 없어요.</p><button class="btn ghost sm" id="del">이 학급 지우기</button></section></div>';
   try { new QRCode($('qr'), { text: stu, width: 150, height: 150, correctLevel: QRCode.CorrectLevel.M }); } catch (e) {}
   p.querySelectorAll('[data-tog]').forEach(function (i) { i.onchange = function () { FB.set('classes/' + T.c + '/meta/' + i.dataset.tog, i.checked); }; });
   p.querySelectorAll('[data-lim]').forEach(function (i) { i.onchange = function () { var v = Math.max(0, Math.min(9, Number(i.value) || 0)); FB.set('classes/' + T.c + '/meta/lim/' + i.dataset.lim, v); }; });
   $('cpS').onclick = function () { navigator.clipboard.writeText(stu).then(function () { toast('학생 주소를 복사했어요.'); }); };
   $('cpT').onclick = function () { navigator.clipboard.writeText(tv).then(function () { toast('TV 주소를 복사했어요.'); }); };
+  $('cpP').onclick = function () { navigator.clipboard.writeText(par).then(function () { toast('학부모 감상 주소를 복사했어요.'); }); };
+  $('cpPn').onclick = function () { navigator.clipboard.writeText(parNo).then(function () { toast('이름 숨긴 감상 주소를 복사했어요.'); }); };
   $('del').onclick = function () {
     var v = prompt('정말 지우려면 학급 코드 ' + T.c + ' 를 입력해 주세요.');
     if (v !== T.c) return;

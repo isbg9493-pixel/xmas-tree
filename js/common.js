@@ -154,8 +154,9 @@ function ornSlots2D(items) {
   return farthestPick(items, _ornCand2D, function (a, b) { var dx = (a.x - b.x) * 16, dy = (a.y - b.y) * 9; return dx * dx + dy * dy; }, { x: 0.5, y: 0.55 });
 }
 /** 공통: 올린 순서대로 후보점 중 '이미 고른 점들과 가장 먼 점'을 하나씩 고른다 (첫 개는 start에 가장 가까운 점) */
-function farthestPick(items, cand, dist, start) {
-  var ids = Object.keys(items || {}).filter(function (id) { var it = items[id]; return it && it.t === 'orn' && !it.hid; })
+function farthestPick(items, cand, dist, start, kind) {
+  kind = kind || 'orn';
+  var ids = Object.keys(items || {}).filter(function (id) { var it = items[id]; return it && it.t === kind && !it.hid; })
     .sort(function (a, b) { return (items[a].at || 0) - (items[b].at || 0) || (a < b ? -1 : 1); });
   var out = {}, best = cand.map(function () { return Infinity; });
   ids.forEach(function (id, n) {
@@ -165,18 +166,38 @@ function farthestPick(items, cand, dist, start) {
       if (v > bv + 1e-9) { bv = v; bi = i; }
     }
     var c = cand[bi]; out[id] = c;
+    if (n >= cand.length) return;   // 후보보다 많으면 겹쳐 놓기
     for (var j = 0; j < cand.length; j++) { var d = dist(cand[j], c); if (d < best[j]) best[j] = d; }
   });
   return out;
 }
-/** 판(.layer) 안의 카드·오너먼트를 자동 자리로 옮긴다 */
+/** 🎁 선물 후보점(2D): 트리 아래 눈밭 — 양옆 카드 칸은 비워 둔다 */
+var _giftCand2D = null, _stkCand2D = null;
+function giftSlots2D(items) {
+  if (!_giftCand2D) { _giftCand2D = []; for (var y = 0.86; y <= 0.95; y += 0.045) for (var x = 0.25; x <= 0.75; x += 0.025) _giftCand2D.push({ x: x, y: y }); }
+  return farthestPick(items, _giftCand2D, function (a, b) { var dx = (a.x - b.x) * 16, dy = (a.y - b.y) * 9; return dx * dx + dy * dy; }, { x: 0.5, y: 0.9 }, 'gift');
+}
+/** ⭐ 스티커 후보점(2D): 트리 밖 하늘(트리 삼각형·카드 칸·눈밭 제외) */
+function stkSlots2D(items) {
+  if (!_stkCand2D) {
+    _stkCand2D = [];
+    for (var y = 0.08; y <= 0.76; y += 0.04) for (var x = 0.25; x <= 0.75; x += 0.022) {
+      var p = toTreeXY(x, y), half = (p.iy - 180) / (900 - 180) * 380 * 0.9;
+      if (p.iy < 150 || Math.abs(p.ix - 400) > half + 45) _stkCand2D.push({ x: x, y: y });
+    }
+  }
+  return farthestPick(items, _stkCand2D, function (a, b) { var dx = (a.x - b.x) * 16, dy = (a.y - b.y) * 9; return dx * dx + dy * dy; }, { x: 0.3, y: 0.2 }, 'stk');
+}
+/** 판(.layer) 안의 카드·오너먼트·선물·스티커를 자동 자리로 옮긴다 */
 function layoutBoard(layer, items) {
   layoutCards(layer, items);
   if (!layer) return;
-  var sl = ornSlots2D(items);
-  layer.querySelectorAll('.it-orn[data-id]').forEach(function (el) {
-    var p = sl[el.getAttribute('data-id')]; if (!p) return;
-    el.style.left = (p.x * 100) + '%'; el.style.top = (p.y * 100) + '%';
+  [['orn', ornSlots2D], ['gift', giftSlots2D], ['stk', stkSlots2D]].forEach(function (k) {
+    var sl = k[1](items);
+    layer.querySelectorAll('.it-' + k[0] + '[data-id]').forEach(function (el) {
+      var p = sl[el.getAttribute('data-id')]; if (!p) return;
+      el.style.left = (p.x * 100) + '%'; el.style.top = (p.y * 100) + '%';
+    });
   });
 }
 /** 판(.layer) 안의 카드 요소들을 cardSlots 자리로 옮긴다 */

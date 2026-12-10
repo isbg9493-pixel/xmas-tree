@@ -95,7 +95,7 @@ export function buildOutdoor(scene, opt = {}) {
     const sig = nos.map((no) => no + roster[no].n + cnt(mailbox && mailbox[no]) + ':' + cnt(deliv && deliv[no])).join('|');
     if (sig === setVillages._sig) return; setVillages._sig = sig;
     Object.keys(houses).forEach((no) => { village.remove(houses[no].group); delete houses[no]; });
-    nos.forEach((no, i) => { houses[no] = makeHouse(no, roster[no].n, '💌 ' + cnt(mailbox && mailbox[no]) + '  🎁 ' + cnt(deliv && deliv[no]), i, nos.length, opt.me === no); village.add(houses[no].group); });
+    nos.forEach((no, i) => { houses[no] = makeHouse(no, roster[no].n, (mailbox === null ? '' : '💌 ' + cnt(mailbox[no]) + '  ') + '🎁 ' + cnt(deliv && deliv[no]), i, nos.length, opt.me === no); village.add(houses[no].group); });
   }
 
   /* 학생 작품 */
@@ -171,6 +171,31 @@ export function placeFor(it) {
 /** 오너먼트 후보점: 원뿔 겉면을 약 0.42 간격으로 고르게 (높이마다 둘레 길이에 맞춰 개수) — 한 번만 만든다 */
 let _ornCand3D = null;
 const ORN_START = new THREE.Vector3(0, 6, 4);
+/** 선물 후보점: 트리 둘레 바닥(반지름 5.6~7.8, 세 줄) */
+let _giftCand3D = null;
+const GIFT_START = new THREE.Vector3(0, 0, 6);
+function giftCandidates3D() {
+  if (_giftCand3D) return _giftCand3D;
+  _giftCand3D = [];
+  [5.6, 6.7, 7.8].forEach((r, row) => {
+    const n = Math.round(Math.PI * 2 * r / 0.9);
+    for (let k = 0; k < n; k++) { const a = (k + row * 0.5) / n * Math.PI * 2; _giftCand3D.push(new THREE.Vector3(Math.sin(a) * r, 0, Math.cos(a) * r)); }
+  });
+  return _giftCand3D;
+}
+/** 스티커 후보점: 트리 둘레 하늘에 떠 있는 껍질(반지름 7.5~9, 높이 3.8~12.5) — 카드 정원(바닥)보다 위 */
+let _stkCand3D = null;
+const STK_START = new THREE.Vector3(-3, 10, 7);
+function stkCandidates3D() {
+  if (_stkCand3D) return _stkCand3D;
+  _stkCand3D = [];
+  let row = 0;
+  for (let h = 3.8; h <= 12.5; h += 1.1, row++) {
+    const r = 7.5 + (row % 3) * 0.75, n = Math.round(Math.PI * 2 * r / 1.3);
+    for (let k = 0; k < n; k++) { const a = (k + (row % 2) * 0.5) / n * Math.PI * 2; _stkCand3D.push(new THREE.Vector3(Math.sin(a) * r, h, Math.cos(a) * r)); }
+  }
+  return _stkCand3D;
+}
 function ornCandidates3D() {
   if (_ornCand3D) return _ornCand3D;
   _ornCand3D = [];
@@ -243,21 +268,29 @@ function makeItemLayer(scene, opt) {
         map.set(id, rec); added.push(id);
       });
       for (const [id, rec] of map) if (!keep.has(id)) { scene.remove(rec.obj); map.delete(id); }
-      // 🎄 오너먼트 자동 배치: 원뿔 겉면 후보점 중 이미 걸린 것과 가장 먼 곳을 올린 순서대로 (트리 전체에 고르게)
-      const orns = [...map.entries()].filter(([, r]) => r.it.t === 'orn').sort((a, b) => (a[1].it.at || 0) - (b[1].it.at || 0) || (a[0] < b[0] ? -1 : 1));
-      const cand = ornCandidates3D(), best = cand.map(() => Infinity);
-      const ornFit = Math.max(0.72, Math.min(1, Math.sqrt(30 / Math.max(1, orns.length))));   // 많이 걸리면 조금씩 작게
-      orns.forEach(([, r], n) => {
-        let bi = 0, bv = -Infinity;
-        for (let i = 0; i < cand.length; i++) {
-          // 첫 개는 정면 가운데쯤, 그다음부터는 가장 먼 곳 (같으면 앞쪽을 조금 더 좋아함)
-          const v = n === 0 ? -cand[i].distanceToSquared(ORN_START) : best[i] + cand[i].z * 0.02;
-          if (v > bv) { bv = v; bi = i; }
-        }
-        const c = cand[bi];
-        for (let j = 0; j < cand.length; j++) { const d = cand[j].distanceToSquared(c); if (d < best[j]) best[j] = d; }
-        r.obj.userData.home.copy(c); if (!r.born) r.obj.position.copy(c);
-        r.obj.userData.fit = ornFit;
+      // 🎄 오너먼트(원뿔 겉면) · 🎁 선물(트리 둘레 바닥) · ⭐ 스티커(트리 둘레 하늘)를 자동 배치:
+      //    올린 순서대로, 이미 놓인 것과 '가장 먼' 후보점을 고른다 → 겹치지 않고 고르게 퍼진다
+      const AUTO = {
+        orn: { cand: ornCandidates3D(), start: ORN_START, fitBase: 30 },
+        gift: { cand: giftCandidates3D(), start: GIFT_START, fitBase: 30 },
+        stk: { cand: stkCandidates3D(), start: STK_START, fitBase: 40 }
+      };
+      Object.keys(AUTO).forEach((kind) => {
+        const A = AUTO[kind], cand = A.cand, best = cand.map(() => Infinity);
+        const list = [...map.entries()].filter(([, r]) => r.it.t === kind).sort((a, b) => (a[1].it.at || 0) - (b[1].it.at || 0) || (a[0] < b[0] ? -1 : 1));
+        const fit = Math.max(0.72, Math.min(1, Math.sqrt(A.fitBase / Math.max(1, list.length))));   // 많으면 조금씩 작게
+        list.forEach(([, r], n) => {
+          let bi = 0, bv = -Infinity;
+          for (let i = 0; i < cand.length; i++) {
+            // 첫 개는 정면 쪽, 그다음부터는 가장 먼 곳 (비슷하면 앞쪽을 조금 더 좋아함)
+            const v = n === 0 ? -cand[i].distanceToSquared(A.start) : best[i] + cand[i].z * 0.02;
+            if (v > bv) { bv = v; bi = i; }
+          }
+          const c = cand[bi];
+          if (n < cand.length) for (let j = 0; j < cand.length; j++) { const d = cand[j].distanceToSquared(c); if (d < best[j]) best[j] = d; }
+          r.obj.userData.home.copy(c); if (!r.born) r.obj.position.copy(c);
+          r.obj.userData.fit = fit;
+        });
       });
       // 💌 카드는 서로 겹치지 않게 트리 둘레 '카드 정원'에 올린 순서대로 고르게 세운다
       const cards = [...map.values()].filter((r) => r.it.t === 'card').sort((a, b) => (a.it.at || 0) - (b.it.at || 0));
@@ -281,7 +314,8 @@ function makeItemLayer(scene, opt) {
           if (rec.burst && t > 0.55) { rec.burst = false; onLand(home); }
           if (t >= 1) { rec.born = 0; o.position.copy(home); o.scale.setScalar(o.userData.fit || 1); }
         } else if (rec.it.t === 'orn') { o.rotation.z = Math.sin(now / 900 + home.x) * 0.06; const f = o.userData.fit || 1; if (o.scale.x !== f) o.scale.setScalar(f); }
-        else if (rec.it.t === 'stk') o.position.y = home.y + Math.sin(now / 1100 + home.x) * 0.25;
+        else if (rec.it.t === 'stk') { o.position.y = home.y + Math.sin(now / 1100 + home.x) * 0.25; const f = o.userData.fit || 1; if (o.scale.x !== f) o.scale.setScalar(f); }
+        else if (rec.it.t === 'gift') { const f = o.userData.fit || 1; if (o.scale.x !== f) o.scale.setScalar(f); }
       }
     }
   };

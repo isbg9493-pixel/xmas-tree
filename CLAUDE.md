@@ -12,7 +12,7 @@
 | `index.html` + `js/student.js` + `css/student.css` | 학생(아이패드). 학급 코드 → 이름 → 비밀번호(처음엔 스스로 정함) → **3D 마을(내 집 안)에서 시작**. 2D 화면 [🎄 광장] / [🏡 내 마을] / [🗺 마을 구경]은 아래에 그대로 있음([📋 2D 화면]으로 전환, 이 기기에 `xt_2d`로 기억, `?2d=1`이면 2D) |
 | `js/world3d.js` | 🧊 **학생 1인칭 3D 마을**: 내 집 안(거실 트리에 받은 편지 봉투·트리 아래 받은 선물, 벽난로) → [🚪 밖으로] → 조이스틱/WASD로 걷기, 끌어서 둘러보기 → 친구 집 문 앞에서 [들어가기](봉투는 🔒) / 광장 트리 가까이에서 [작품 올리기]. 바깥 장면은 `plaza3d.buildOutdoor`를 TV와 같이 씀. 버튼은 student.js 콜백(cb)으로 창을 연다 |
 | `js/plaza3d.js` | 🧊 **3D 광장(three.js 0.160, CDN + importmap)**: 로우폴리 트리·별·반짝이 전구·블룸, 눈, 별 하늘, 둘레 마을 집(앞쪽 ±45°는 광장 입구로 비움), 학생 그림은 Sprite. 2D 좌표(x,y)→3D 자리 변환 `placeFor`. 끌어서 돌려 보기. TV는 자동, 학생은 [🧊 3D로 보기](보기 전용) |
-| `tree.html` + `js/tree.js` + `css/tree.css` | 교실 TV (`?c=학급코드`, `&2d=1`이면 2D 강제). WebGL이 되면 3D 광장·3D 마을 지도(카메라가 하늘로), 안 되면 2D. 광장 트리: 새 작품이 떨어지며 걸림·반짝·종소리·배너, 눈 / 🗺 마을 지도: 트리 둘레에 집들, 💌·🎁 수, 배달·편지 도착 배너 |
+| `tree.html` + `js/tree.js` + `css/tree.css` | 교실 TV (`?c=학급코드`, `&2d=1`이면 2D 강제). **👪 `&view=1` = 학부모 감상 페이지**(입장 QR 없음, mailbox 구독 안 함 → 편지 봉투 수·도착 소식 없음), `&nm=0`이면 이름을 '3번'처럼 가림(`maskItems`/`maskRoster`). 교사 설정·주소 탭에 주소 복사. WebGL이 되면 3D 광장·3D 마을 지도(카메라가 하늘로), 안 되면 2D. 광장 트리: 새 작품이 떨어지며 걸림·반짝·종소리·배너, 눈 / 🗺 마을 지도: 트리 둘레에 집들, 💌·🎁 수, 배달·편지 도착 배너 |
 | `teacher.html` + `js/teacher.js` + `css/teacher.css` | 교사. 비밀번호 → 학급 만들기 → 명단·학생 비밀번호 초기화 / 작품 관리 / 편지 신고 / 설정·주소 |
 | `setup.html` + `js/setup.js` + `css/setup.css` | 다른 학교 선생님용 Firebase 연결 안내 (골든벨과 같은 흐름) |
 | `js/common.js` | 공통: fbReady·toast·store·esc, **트리 판 좌표(BOARD/TREE)**, 종류(KINDS)·스티커·카드 색, `zoneOK`, `itemHTML`, `boardSkeleton`, **그림 손질 `prepImage`**, 효과음, **마을 `villageHTML`·`houseSVG`·봉투/선물 자리(ENV_SLOTS/GIFT_SLOTS)**, **고운 말 점검 `badWord`** |
@@ -73,7 +73,7 @@ classes/{코드}/mailbox/{받는번호}/{id} {at}  봉투 표시 — 누구나 �
 - 3D: 자리 고르기는 언제나 2D 판에서(정확하고 쉬움). 3D는 2D 좌표를 받아 보여 주기만 한다 → 좌표 규칙(BOARD/TREE)을 바꾸면 `plaza3d.js`의 `placeFor`도 함께 고친다.
 - 학생 3D(`world3d.js`): 작품 올리기·편지·선물은 언제나 student.js의 2D 창(모달 z 2000)으로 한다 → 3D 덮개(`.w3wrap`)는 z 1500. 올리고 나면 `showOnTree()`로 광장 트리 앞에 세워 걸리는 걸 보여 줌. 집 안 봉투: 주인은 `inbox`(내용 있음), 손님은 `mailbox`(봉투 표시만) — 손님 화면에 letters를 읽지 않는다.
 - 집 안은 불빛이 가까워 빛 번짐을 약하게(`makeRenderer.render(sc)`가 장면에 따라 bloom 세기 조절), 흰 그림·액자 색은 0xd0d0d0 근처.
-- 🎄 오너먼트 **자동 배치**: 학생은 자리를 고르지 않음(x,y는 0.5/0.55로 저장, `f`는 안 씀). 올린 순서(`at`)대로 '이미 걸린 것과 가장 먼 후보점'을 고름(`farthestPick`) — 2D 판은 `ornSlots2D`(트리 삼각형 안 후보점, `layoutBoard`), 3D는 `ornCandidates3D`(원뿔 겉면 0.42 간격) in `items.set`. 많으면 크기 자동 축소(`fit`). TV 카메라는 80초에 한 바퀴, 새 작품 쪽으로 7초 돌아감. 학생은 올린 뒤 `showOnTree(id)`로 그 작품 쪽에 섬.
+- 🎄🎁⭐ **자동 배치**(오너먼트·선물·스티커): 학생은 자리를 고르지 않음(저장 x,y는 `AUTO_XY` 기본값, `f`는 안 씀). 카드만 자리 고름. 선물은 트리 둘레 바닥 세 줄(`giftCandidates3D`/`giftSlots2D`), 스티커는 트리 둘레 하늘(`stkCandidates3D`/`stkSlots2D`). 오너먼트: 올린 순서(`at`)대로 '이미 걸린 것과 가장 먼 후보점'을 고름(`farthestPick`) — 2D 판은 `ornSlots2D`(트리 삼각형 안 후보점, `layoutBoard`), 3D는 `ornCandidates3D`(원뿔 겉면 0.42 간격) in `items.set`. 많으면 크기 자동 축소(`fit`). TV 카메라는 80초에 한 바퀴, 새 작품 쪽으로 7초 돌아감. 학생은 올린 뒤 `showOnTree(id)`로 그 작품 쪽에 섬.
 - 💌 카드 겹침 방지: 2D 판은 `layoutCards`(트리 양옆 4열×7칸, 누른 자리와 가까운 빈칸), 3D 학생 마을은 트리 둘레 r 10.5 '카드 정원'에 고르게 세움, TV 3D는 카드 스프라이트를 숨기고(`cards:false`) 화면 양옆 HTML 카드 벽(`renderCardWall`).
 - 🏡 집 안 거실 트리에 그 집 주인의 오너먼트도 걸림(봉투 줄 사이, 최대 14개) — 광장과 집 둘 다 보임.
 - 3D 글자(이름표·카드·마을 간판)는 캔버스로 그린 그림. 흰색이 블룸에 번지지 않게 SpriteMaterial color를 0xe6e6e6으로 살짝 낮춰 둔다.

@@ -245,13 +245,15 @@ function editMine(id) {
 }
 
 /* ───────── 4. 작품 올리기 (오너먼트·선물·카드·스티커) ───────── */
+/** 자동 배치 작품의 저장용 기본 자리(규칙이 x·y를 요구) — 화면에서는 자동 자리로 다시 놓인다 */
+var AUTO_XY = { orn: [0.5, 0.55], gift: [0.5, 0.9], stk: [0.3, 0.2] };
 function compose(t, editId) {
   if (!isOpen()) return toast('지금은 제출이 닫혀 있어요.');
   var old = editId ? S.items[editId] : null;   // 고치기 모드면 원래 작품
   if (editId && !old) return toast('그 작품이 이미 빠졌어요.');
   if (!old && myCount(t) >= lim(t)) return toast(KINDS[t].name + '은(는) ' + lim(t) + '개까지 낼 수 있어요.');
   var C = old ? { t: t, img: old.img || '', ratio: 1, file: null, x: old.x, y: old.y, txt: old.txt || '', c: old.c || CARD_COLORS[0], e: old.e || '' }
-              : { t: t, img: '', ratio: 1, file: null, x: t === 'orn' ? 0.5 : null, y: t === 'orn' ? 0.55 : null, txt: '', c: CARD_COLORS[0], e: '' };
+              : { t: t, img: '', ratio: 1, file: null, x: AUTO_XY[t] ? AUTO_XY[t][0] : null, y: AUTO_XY[t] ? AUTO_XY[t][1] : null, txt: '', c: CARD_COLORS[0], e: '' };
   var top = '';
   if (t === 'orn' || t === 'gift') {
     top = '<div class="guide">📱 키노트에서 그린 슬라이드 → <b>…(동작) → 내보내기 → 이미지 → PNG</b> → <b>이미지 저장</b>으로 사진에 저장했다면, 아래에서 그 그림을 골라요.</div>' +
@@ -276,9 +278,11 @@ function compose(t, editId) {
   var where = t === 'orn' ? '그쪽 가지 위를 눌러 높이와 자리를 골라요.' : t === 'gift' ? '트리 <b>아래 눈밭</b>을 눌러 놓을 자리를 골라요.' : t === 'card' ? '붙이고 싶은 쪽을 눌러요. 카드는 친구 카드와 겹치지 않게 트리 옆 빈칸에 자동으로 정리돼요.' : '붙이고 싶은 자리를 눌러요.';
   if (old) where = '지금 자리에 그대로 두려면 누르지 않아도 돼요. 옮기려면 ' + where;
   modal('<h3>' + KINDS[t].ico + ' ' + KINDS[t].name + (old ? ' 고치기 ✏️' : ' 올리기') + '</h3>' + top + faceHTML +
-    (t === 'orn' ? '<p class="hint">✨ 오너먼트는 트리의 빈 곳을 찾아 <b>자동으로</b> 걸려요. 친구 오너먼트와 겹치지 않게 트리 전체에 골고루 걸려요!</p>' : '') +
-    '<h4 class="sec' + (t === 'orn' ? ' hidden' : '') + '">' + (old ? '자리 옮기기' : '자리 고르기') + '</h4><p class="muted small' + (t === 'orn' ? ' hidden' : '') + '">' + where + '</p>' +
-    '<div class="board mini pickb zone-' + t + (t === 'orn' ? ' hidden' : '') + '" id="pb">' + boardSkeleton('<div class="ghost hidden" id="ghost"></div>') + '</div>' +
+    (t === 'orn' ? '<p class="hint">✨ 오너먼트는 트리의 빈 곳을 찾아 <b>자동으로</b> 걸려요. 친구 오너먼트와 겹치지 않게 트리 전체에 골고루 걸려요!</p>' :
+     t === 'gift' ? '<p class="hint">✨ 선물은 트리 둘레 바닥의 빈 곳에 <b>자동으로</b> 놓여요. 친구 선물과 겹치지 않게 골고루!</p>' :
+     t === 'stk' ? '<p class="hint">✨ 스티커는 트리 둘레 하늘의 빈 곳에 <b>자동으로</b> 둥실 떠요!</p>' : '') +
+    '<h4 class="sec' + (t !== 'card' ? ' hidden' : '') + '">' + (old ? '자리 옮기기' : '자리 고르기') + '</h4><p class="muted small' + (t !== 'card' ? ' hidden' : '') + '">' + where + '</p>' +
+    '<div class="board mini pickb zone-' + t + (t !== 'card' ? ' hidden' : '') + '" id="pb">' + boardSkeleton('<div class="ghost hidden" id="ghost"></div>') + '</div>' +
     '<p class="err hidden" id="cerr"></p>' +
     '<div class="row end">' + (old ? '<button class="btn ghost" id="cdel">🗑 빼기</button>' : '') + '<button class="btn ghost" data-close>취소</button><button class="btn red big" id="send" disabled>' + (old ? '고치기 완료 ✏️' : '트리에 걸기 🎄') + '</button></div>');
   if (old) $('cdel').onclick = function () { removeMine(editId, closeModal); };
@@ -548,7 +552,7 @@ function openWorld() {
   var wrap = document.createElement('div'); wrap.className = 'w3wrap'; wrap.id = 'w3wrap';
   wrap.innerHTML = '<p class="w3load" id="w3load">🎄 크리스마스 마을로 가는 중…</p>';
   document.body.appendChild(wrap);
-  Promise.all([import(new URL('js/world3d.js?v=20261210k', location.href).href), import(new URL('js/plaza3d.js?v=20261210k', location.href).href)]).then(function (mods) {
+  Promise.all([import(new URL('js/world3d.js?v=20261210m', location.href).href), import(new URL('js/plaza3d.js?v=20261210m', location.href).href)]).then(function (mods) {
     if (!$('w3wrap')) return;
     if (!mods[1].webglOK()) throw new Error('NO_WEBGL');
     S.w3 = mods[0].createWorld(wrap, {
