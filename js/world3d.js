@@ -12,7 +12,7 @@
  *  화면 버튼·창(편지 읽기, 올리기 등)은 student.js가 맡고, 이 파일은 cb(콜백)로 알려 주기만 한다.
  */
 import * as THREE from 'three';
-import { buildOutdoor, makeRenderer, makeStar, makeBulbs, makeCanvasTex, roundRect, makeSnow, ROOF, FONT, HOUSE_S, TREE_R } from './plaza3d.js?v=20261210i';
+import { buildOutdoor, makeRenderer, makeStar, makeBulbs, makeCanvasTex, roundRect, makeSnow, ROOF, FONT, HOUSE_S, TREE_R } from './plaza3d.js?v=20261210j';
 
 const EYE = 1.6, SPEED = 7, WORLD_R = 46;
 
@@ -80,9 +80,11 @@ export function createWorld(host, cb) {
     hint('왼쪽 아래 동그라미를 밀어서 걸어요. 화면을 끌면 둘러볼 수 있어요. 가운데 큰 트리가 광장이에요!');
   }
   /** 광장 트리 앞에 서서 바라보기 (작품을 올린 직후) */
-  function showOnTree() {
+  function showOnTree(face) {
     if (interior) { interior.dispose(); interior = null; }
-    mode = 'outside'; pos.set(0, EYE, 17); yaw = 0; pitch = 0.3;   // 트리 쪽(원점)을 보고, 살짝 위로
+    // face: 오너먼트를 건 쪽(0 앞·1 오른쪽·2 뒤·3 왼쪽) — 그쪽에 서서 트리를 본다
+    const a = (Number(face) || 0) * Math.PI / 2;
+    mode = 'outside'; pos.set(Math.sin(a) * 17, EYE, Math.cos(a) * 17); yaw = a; pitch = 0.3;   // 트리 쪽(원점)을 보고, 살짝 위로
     $h('w3where').textContent = '🎄 광장';
     $h('w3exit').classList.add('hidden'); $h('w3joy').classList.remove('hidden');
     hint('✨ 내 작품이 광장 트리에 걸렸어요!');
@@ -299,12 +301,26 @@ function buildInterior(no, owner, st) {
   });
   const ENV = [];      // 봉투 자리: 트리 앞쪽 겉면
   [[2.75, [0]], [2.3, [-0.55, 0.55]], [1.85, [-0.9, 0, 0.9]], [1.4, [-1.1, -0.37, 0.37, 1.1]], [0.95, [-1.2, -0.6, 0, 0.6, 1.2]]].forEach(([h, angs]) => angs.forEach((a) => ENV.push([h, a])));
-  let envMeshes = [], giftObjs = [];
+  // 내 오너먼트 자리: 봉투 줄 사이사이(앞쪽 겉면)
+  const ORN = [];
+  [[2.07, [-0.75, 0.75]], [1.62, [-1.0, -0.33, 0.33, 1.0]], [1.17, [-1.15, -0.4, 0.4, 1.15]], [2.07, [0]], [0.72, [-0.8, 0, 0.8]]].forEach(([h, angs]) => angs.forEach((a) => ORN.push([h, a])));
+  let envMeshes = [], giftObjs = [], ornObjs = [];
   const loader = new THREE.TextureLoader();
 
   function update(s) {
-    envMeshes.forEach((m) => T.remove(m)); giftObjs.forEach((g) => scene.remove(g));
-    pickables.length = 0; envMeshes = []; giftObjs = [];
+    envMeshes.forEach((m) => T.remove(m)); giftObjs.forEach((g) => scene.remove(g)); ornObjs.forEach((o) => T.remove(o));
+    pickables.length = 0; envMeshes = []; giftObjs = []; ornObjs = [];
+    // 🎄 이 집 주인이 그린 오너먼트: 광장 트리에도, 자기 집 거실 트리에도 걸린다
+    const items = s.items || {};
+    Object.keys(items).filter((id) => { const it = items[id]; return it && it.t === 'orn' && it.no === no && !it.hid && it.img; })
+      .sort((a, b) => (items[a].at || 0) - (items[b].at || 0)).slice(0, ORN.length).forEach((id, i) => {
+        const [h, a] = ORN[i], r = tr(h) + 0.12;
+        const mat = new THREE.SpriteMaterial({ transparent: true, depthWrite: false, alphaTest: 0.05, color: 0xd0d0d0 });
+        const OS = 0.4, sp = new THREE.Sprite(mat); sp.scale.set(OS, OS, 1);
+        loader.load(items[id].img, (tex) => { tex.colorSpace = THREE.SRGBColorSpace; mat.map = tex; mat.needsUpdate = true; const asp = tex.image.width / tex.image.height; if (asp > 1) sp.scale.set(OS, OS / asp, 1); else sp.scale.set(OS * asp, OS, 1); });
+        sp.position.set(Math.sin(a) * r, h, Math.cos(a) * r);
+        T.add(sp); ornObjs.push(sp);
+      });
     // 봉투: 주인은 내 편지함(내용 있음), 손님은 봉투 표시(내용 없음)
     let envs;
     if (owner) envs = Object.keys(s.inbox || {}).sort((a, b) => (s.inbox[a].at || 0) - (s.inbox[b].at || 0)).map((id) => ({ id, isNew: !s.inbox[id].read }));

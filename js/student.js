@@ -201,6 +201,7 @@ function renderBoard() {
   layer.innerHTML = sortItems(S.items).filter(function (id) { return !S.items[id].hid; }).map(function (id) {
     return itemHTML(id, S.items[id], { mine: S.items[id].no === S.me });
   }).join('');
+  layoutCards(layer, S.items);
 }
 function renderActions() {
   var a = $('acts'); if (!a) return;
@@ -267,18 +268,30 @@ function compose(t, editId) {
   } else {
     top = '<div class="stks" id="stks">' + STICKERS.map(function (e) { return '<button class="sk' + (e === C.e ? ' on' : '') + '" data-e="' + e + '">' + e + '</button>'; }).join('') + '</div>';
   }
-  var where = t === 'orn' ? '트리 <b>가지 위</b>를 눌러 걸 자리를 골라요.' : t === 'gift' ? '트리 <b>아래 눈밭</b>을 눌러 놓을 자리를 골라요.' : '붙이고 싶은 자리를 눌러요.';
+  // 🎄 오너먼트는 트리 어느 쪽에 걸지도 고른다 (3D 광장에서 트리 둘레에 보임)
+  C.f = old && old.f != null ? Number(old.f) : 0;
+  var faceHTML = t === 'orn' ? '<h4 class="sec">트리 어느 쪽에 걸까요?</h4><div class="row faces" id="faces">' +
+    ORN_FACES.map(function (f) { return '<button class="btn sm ' + (Number(f[0]) === C.f ? 'gold' : 'ghost') + '" data-f="' + f[0] + '">' + f[1] + '</button>'; }).join('') +
+    '</div><p class="muted small">3D 광장 트리는 빙 둘러 볼 수 있어요. 친구들과 다른 쪽에 걸면 트리가 더 풍성해져요!</p>' : '';
+  var where = t === 'orn' ? '그쪽 가지 위를 눌러 높이와 자리를 골라요.' : t === 'gift' ? '트리 <b>아래 눈밭</b>을 눌러 놓을 자리를 골라요.' : t === 'card' ? '붙이고 싶은 쪽을 눌러요. 카드는 친구 카드와 겹치지 않게 트리 옆 빈칸에 자동으로 정리돼요.' : '붙이고 싶은 자리를 눌러요.';
   if (old) where = '지금 자리에 그대로 두려면 누르지 않아도 돼요. 옮기려면 ' + where;
-  modal('<h3>' + KINDS[t].ico + ' ' + KINDS[t].name + (old ? ' 고치기 ✏️' : ' 올리기') + '</h3>' + top +
+  modal('<h3>' + KINDS[t].ico + ' ' + KINDS[t].name + (old ? ' 고치기 ✏️' : ' 올리기') + '</h3>' + top + faceHTML +
     '<h4 class="sec">' + (old ? '자리 옮기기' : '자리 고르기') + '</h4><p class="muted small">' + where + '</p>' +
     '<div class="board mini pickb zone-' + t + '" id="pb">' + boardSkeleton('<div class="ghost hidden" id="ghost"></div>') + '</div>' +
     '<p class="err hidden" id="cerr"></p>' +
     '<div class="row end">' + (old ? '<button class="btn ghost" id="cdel">🗑 빼기</button>' : '') + '<button class="btn ghost" data-close>취소</button><button class="btn red big" id="send" disabled>' + (old ? '고치기 완료 ✏️' : '트리에 걸기 🎄') + '</button></div>');
   if (old) $('cdel').onclick = function () { removeMine(editId, closeModal); };
+  if ($('faces')) $('faces').querySelectorAll('[data-f]').forEach(function (b) {
+    b.onclick = function () {
+      C.f = Number(b.dataset.f);
+      $('faces').querySelectorAll('[data-f]').forEach(function (x) { x.className = 'btn sm ' + (x === b ? 'gold' : 'ghost'); });
+    };
+  });
 
   var pb = $('pb');
   // 고치는 중인 작품은 판에서 빼고, 대신 반투명 '미리보기(ghost)'로 보여 준다
   pb.querySelector('.layer').innerHTML = sortItems(S.items).filter(function (id) { return !S.items[id].hid && id !== editId; }).map(function (id) { return itemHTML(id, S.items[id], {}); }).join('');
+  layoutCards(pb.querySelector('.layer'), S.items);
   var err = function (m) { var e = $('cerr'); e.textContent = m || ''; e.classList.toggle('hidden', !m); };
   var ready = function () {
     var ok = C.x != null && (t === 'orn' || t === 'gift' ? !!C.img : t === 'card' ? !!C.txt.trim() : !!C.e);
@@ -333,10 +346,12 @@ function compose(t, editId) {
     if (C.img) it.img = C.img;
     if (t === 'card') { it.txt = C.txt.trim().slice(0, 60); it.c = C.c; }
     if (t === 'stk') it.e = C.e;
+    if (t === 'orn') it.f = C.f || 0;
     FB.set('classes/' + S.c + '/items/' + id, it).then(function () {
       closeModal();
-      if (old) { toast('고쳤어요! 교실 화면에도 바로 바뀌어요 ✏️'); if (S.w3) setTimeout(function () { S.w3.showOnTree(); }, 150); return; }
-      if (S.w3) setTimeout(function () { S.w3.showOnTree(); }, 150);   // 3D: 광장 트리 앞에서 내 작품이 걸리는 걸 본다
+      var face = t === 'orn' ? it.f : 0;
+      if (old) { toast('고쳤어요! 교실 화면에도 바로 바뀌어요 ✏️'); if (S.w3) setTimeout(function () { S.w3.showOnTree(face); }, 150); return; }
+      if (S.w3) setTimeout(function () { S.w3.showOnTree(face); }, 150);   // 3D: 광장 트리 앞에서 내 작품이 걸리는 걸 본다
       if (gto) return deliver(id, C.img, gto).then(function () { toast('광장 트리에 걸고 ' + S.roster[gto].n + ' 마을로도 배달했어요 🎁'); }, function () { toast('트리에는 걸었는데 배달은 못 했어요. 내가 올린 것에서 다시 보내 주세요.'); });
       toast('트리에 걸었어요! 교실 화면을 보세요 ✨');
     }).catch(function (e) {
@@ -533,7 +548,7 @@ function openWorld() {
   var wrap = document.createElement('div'); wrap.className = 'w3wrap'; wrap.id = 'w3wrap';
   wrap.innerHTML = '<p class="w3load" id="w3load">🎄 크리스마스 마을로 가는 중…</p>';
   document.body.appendChild(wrap);
-  Promise.all([import(new URL('js/world3d.js?v=20261210i', location.href).href), import(new URL('js/plaza3d.js?v=20261210i', location.href).href)]).then(function (mods) {
+  Promise.all([import(new URL('js/world3d.js?v=20261210j', location.href).href), import(new URL('js/plaza3d.js?v=20261210j', location.href).href)]).then(function (mods) {
     if (!$('w3wrap')) return;
     if (!mods[1].webglOK()) throw new Error('NO_WEBGL');
     S.w3 = mods[0].createWorld(wrap, {

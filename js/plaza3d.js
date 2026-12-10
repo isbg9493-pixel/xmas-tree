@@ -158,7 +158,9 @@ export function placeFor(it) {
     const t = Math.max(0.05, Math.min(1, (iy - 180) / 720));
     const h = TREE_H - t * (TREE_H - TREE_BASE - 0.3);
     const f = Math.max(-1, Math.min(1, (ix - 400) / Math.max(30, t * 380)));
-    const ang = f * 1.35, r = coneR(h) + 0.55;
+    // it.f = 트리 어느 쪽(0 앞·1 오른쪽·2 뒤·3 왼쪽). 예전 작품(f 없음)은 앞쪽을 넓게 쓴다
+    const face = it.f == null ? 0 : (Number(it.f) || 0) % 4;
+    const ang = face * Math.PI / 2 + f * (it.f == null ? 1.35 : 0.78), r = coneR(h) + 0.55;
     return new THREE.Vector3(Math.sin(ang) * r, h - 0.5, Math.cos(ang) * r);
   }
   if (it.t === 'gift') { const ang = (it.x - 0.5) * 2.4, r = 5.2 + (it.y - 0.82) * 8; return new THREE.Vector3(Math.sin(ang) * r, 0, Math.cos(ang) * r); }
@@ -187,7 +189,8 @@ function makeItemLayer(scene, opt) {
       if (it.t === 'orn') { const s = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.8, 4), new THREE.MeshBasicMaterial({ color: 0xf2c14e })); s.position.y = 0.95; grp.add(s); }
     } else if (it.t === 'card') {
       sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: cardTex(it), transparent: true, color: 0xe6e6e6 }));
-      sprite.scale.set(3.3, 2.48, 1);
+      sprite.scale.set(2.7, 2.03, 1); sprite.center.set(0.5, 0);
+      if (opt.cards === false) grp.visible = false;   // TV는 카드를 화면 옆 카드 벽(HTML)으로 따로 보여 준다
     } else {
       sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTex(it.e || '⭐'), transparent: true, depthWrite: false }));
       sprite.scale.set(1.4, 1.4, 1);
@@ -226,6 +229,14 @@ function makeItemLayer(scene, opt) {
         map.set(id, rec); added.push(id);
       });
       for (const [id, rec] of map) if (!keep.has(id)) { scene.remove(rec.obj); map.delete(id); }
+      // 💌 카드는 서로 겹치지 않게 트리 둘레 '카드 정원'에 올린 순서대로 고르게 세운다
+      const cards = [...map.values()].filter((r) => r.it.t === 'card').sort((a, b) => (a.it.at || 0) - (b.it.at || 0));
+      const per = Math.max(12, Math.min(24, cards.length));
+      cards.forEach((r, i) => {
+        const row = Math.floor(i / per), a = ((i % per) + 0.5 * row) / per * Math.PI * 2, rad = 10.5 + row * 2.6;
+        const h = new THREE.Vector3(Math.sin(a) * rad, 0.15, Math.cos(a) * rad);
+        r.obj.userData.home.copy(h); if (!r.born) r.obj.position.copy(h);
+      });
       return added;
     },
     setNames(b) { showNames = b; for (const [, rec] of map) if (rec.obj.userData.tag) rec.obj.userData.tag.visible = b; },
@@ -370,14 +381,15 @@ export function createPlaza(host, opt = {}) {
   const world = buildOutdoor(scene, opt);
 
   let view = 'plaza', camT = 1, camFrom = null, sway = 0, userYaw = 0, drag = null;
-  const look = new THREE.Vector3(0, 5.0, 0);
+  let orbit = 0, focusT = 0, focusA = 0;   // orbit: 트리 둘레 도는 각도(라디안), focus: 새 작품 쪽으로 돌아가기
+  const ORBIT_R = 21, look = new THREE.Vector3(0, 5.0, 0);
   const camGoal = () => view === 'map'
     ? { p: new THREE.Vector3(0, 70, 24), l: new THREE.Vector3(0, 0, 2) }
-    : { p: new THREE.Vector3(Math.sin(sway) * 27, 7.6, Math.cos(sway) * 27), l: new THREE.Vector3(0, 5.0, 0) };
+    : { p: new THREE.Vector3(Math.sin(sway) * ORBIT_R, 6.8, Math.cos(sway) * ORBIT_R), l: new THREE.Vector3(0, 5.2, 0) };
   { const g = camGoal(); camera.position.copy(g.p); camera.lookAt(look); }
 
   const el = R.renderer.domElement, ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
-  el.addEventListener('pointermove', (e) => { if (drag && view === 'plaza') userYaw = Math.max(-2.2, Math.min(2.2, drag.yaw - (e.clientX - drag.x) * 0.006)); });
+  el.addEventListener('pointermove', (e) => { if (drag && view === 'plaza') userYaw = drag.yaw - (e.clientX - drag.x) * 0.006; });
   ['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => el.addEventListener(t, () => { drag = null; }));
   el.addEventListener('pointerdown', (e) => {
     drag = { x: e.clientX, yaw: userYaw };
@@ -393,7 +405,13 @@ export function createPlaza(host, opt = {}) {
     if (!alive) return;
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     world.tick(now, dt);
-    sway = (opt.autoSway === false ? 0 : Math.sin(now / 9000) * 0.42) + userYaw;
+    // 80초에 한 바퀴. 새 작품이 걸리면 잠깐 그쪽으로 돌아가 보여 준다(focusT초)
+    if (focusT > 0) {
+      focusT -= dt;
+      let d = focusA - orbit; d = Math.atan2(Math.sin(d), Math.cos(d));
+      orbit += d * Math.min(1, dt * 2.2);
+    } else if (opt.autoSway !== false) orbit += dt * Math.PI * 2 / 80;
+    sway = orbit + userYaw;
     const goal = camGoal();
     if (camT < 1 && camFrom) { camT = Math.min(1, camT + dt / 1.6); const e = camT * camT * (3 - 2 * camT); camera.position.lerpVectors(camFrom.p, goal.p, e); look.lerpVectors(camFrom.l, goal.l, e); }
     else { camera.position.lerp(goal.p, 0.05); look.lerp(goal.l, 0.05); }
@@ -404,7 +422,13 @@ export function createPlaza(host, opt = {}) {
   requestAnimationFrame(frame);
 
   return {
-    setItems: (all, o) => world.items.set(all, o),
+    setItems(all, o) {
+      const added = world.items.set(all, o);
+      // 새로 걸린 작품이 있으면 카메라가 그 작품 쪽으로 (뒤쪽에 걸어도 TV에서 보이게)
+      const last = (added || []).map((id) => world.items.map.get(id)).filter((r) => r && r.it.t !== 'card').pop();
+      if (o && o.animate && last) { const h = last.obj.userData.home; focusA = Math.atan2(h.x, h.z) - userYaw; focusT = 7; }
+      return added;
+    },
     setVillages: (r, m, d) => world.setVillages(r, m, d),
     setView(v) { if (v === view) return; camFrom = { p: camera.position.clone(), l: look.clone() }; view = v; camT = 0; },
     setNames: (b) => world.items.setNames(b),

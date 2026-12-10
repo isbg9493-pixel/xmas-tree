@@ -50,3 +50,12 @@ body.tv{background:#0b1a2e;color:#fff;height:100vh;overflow:hidden;display:flex;
 /* 🧊 3D 광장 */
 .p3{position:absolute;inset:8px;border-radius:14px;overflow:hidden;background:#0b1a2e}
 .p3 canvas.plaza3d{display:block;width:100%;height:100%;touch-action:none}
+
+/* 💌 3D 광장 카드 벽 — 화면 양옆에 겹치지 않게 세로로 줄 세움 (--cwn: 한쪽 카드 수) */
+.cardwall{position:absolute;inset:0;pointer-events:none;z-index:2}
+.cardwall .cw{position:absolute;top:2%;bottom:2%;width:15%;display:flex;flex-direction:column;gap:1%;justify-content:center}
+.cardwall .cw-l{left:1%}.cardwall .cw-r{right:1%}
+.cwc{pointer-events:auto;border:0;border-radius:10px;padding:.5vw .6vw;text-align:left;box-shadow:0 4px 12px rgba(0,0,0,.35);max-height:calc((100% - var(--cwn) * 1%) / var(--cwn));overflow:hidden;cursor:zoom-in;font-family:inherit;opacity:.94}
+.cwc:nth-child(odd){transform:rotate(-1.2deg)}.cwc:nth-child(even){transform:rotate(1.2deg)}
+.cwc p{margin:0;font-size:clamp(10px,calc(5.2vh / var(--cwn) + .35vw),22px);line-height:1.3;color:#2a2a2a;word-break:break-all;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.cwc b{display:block;text-align:right;font-size:clamp(9px,calc(4vh / var(--cwn) + .3vw),18px);color:#b3261e;margin-top:2px}

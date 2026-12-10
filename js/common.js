@@ -120,10 +120,39 @@ function boardSkeleton(extra) {
 }
 /** 판 위에 작품 목록 그리기 (겹침 순서: 스티커 → 선물 → 오너먼트 → 카드) */
 var Z = { stk: 1, gift: 2, orn: 3, card: 4 };
+/** 🎄 오너먼트를 트리 어느 쪽에 걸까 (3D에서 트리 둘레 어디에 보일지) — f: 0 앞 · 1 오른쪽 · 2 뒤 · 3 왼쪽 */
+var ORN_FACES = [['0', '⬆️ 앞'], ['1', '➡️ 오른쪽'], ['2', '⬇️ 뒤'], ['3', '⬅️ 왼쪽']];
+
+/** 💌 2D 판에서 카드가 겹치지 않게: 트리 양옆 빈 곳(왼쪽 2줄·오른쪽 2줄 × 7칸)에 올린 순서대로,
+ *  학생이 누른 자리와 가장 가까운 빈칸에 붙인다. 칸이 모자라면 원래 자리 그대로. */
+var CARD_COLS = [0.065, 0.175, 0.825, 0.935];
+function cardSlots(items) {
+  var ids = Object.keys(items || {}).filter(function (id) { var it = items[id]; return it && it.t === 'card' && !it.hid; })
+    .sort(function (a, b) { return (items[a].at || 0) - (items[b].at || 0) || (a < b ? -1 : 1); });
+  var slots = [];
+  CARD_COLS.forEach(function (x) { for (var r = 0; r < 7; r++) slots.push({ x: x, y: 0.1 + r * 0.135, used: false }); });
+  var out = {};
+  ids.forEach(function (id) {
+    var it = items[id], best = null, bd = 1e9;
+    slots.forEach(function (s) { if (s.used) return; var dx = (s.x - it.x) * 16, dy = (s.y - it.y) * 9, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = s; } });
+    if (best) { best.used = true; out[id] = { x: best.x, y: best.y }; }
+  });
+  return out;
+}
+/** 판(.layer) 안의 카드 요소들을 cardSlots 자리로 옮긴다 */
+function layoutCards(layer, items) {
+  if (!layer) return;
+  var sl = cardSlots(items);
+  layer.querySelectorAll('.it-card[data-id]').forEach(function (el) {
+    var p = sl[el.getAttribute('data-id')]; if (!p) return;
+    el.style.left = (p.x * 100) + '%'; el.style.top = (p.y * 100) + '%';
+  });
+}
+
 /** 작품 모양 표시(자리·글·그림이 바뀌면 달라짐) — TV·3D가 '고친 작품'을 알아보고 다시 그리게 */
 function itemSig(it) {
   var im = it.img || '';
-  return [it.x, it.y, it.s || 1, it.txt || '', it.c || '', it.e || '', im.length, im.slice(-24)].join('|');
+  return [it.x, it.y, it.s || 1, it.f || 0, it.txt || '', it.c || '', it.e || '', im.length, im.slice(-24)].join('|');
 }
 function sortItems(items) {
   return Object.keys(items || {}).filter(function (id) { return items[id] && items[id].t; })

@@ -35,7 +35,7 @@ function start() {
   FB.on('classes/' + c + '/mailbox', function (m) { V.mailbox = m || {}; newsMail(); renderMap(); });
   $('bMap').onclick = function () {
     V.view = V.view === 'plaza' ? 'map' : 'plaza';
-    if (V.p3) V.p3.setView(V.view);
+    if (V.p3) { V.p3.setView(V.view); renderCardWall(); }
     else { $('board').classList.toggle('hidden', V.view !== 'plaza'); $('map').classList.toggle('hidden', V.view !== 'map'); }
     $('bMap').textContent = V.view === 'plaza' ? '🗺 마을 지도' : '🎄 광장 트리';
     renderMap();
@@ -83,8 +83,9 @@ function sync() {
     if (V.first) layer.insertAdjacentHTML('beforeend', itemHTML(id, V.items[id], { name: true }));
     else V.queue.push(id);
   });
-  if (V.p3) V.p3.setItems(V.items, { animate: !V.first });
+  if (V.p3) { V.p3.setItems(V.items, { animate: !V.first }); renderCardWall(); }
   if (V.first) { V.first = false; reorder(); }
+  layoutCards(layer, V.items);
   count();
   pump();
 }
@@ -101,7 +102,7 @@ function pump() {
   V.busy = true;
   var layer = $('board').querySelector('.layer');
   layer.insertAdjacentHTML('beforeend', itemHTML(id, it, { name: true, cls: 'arrive arrive-' + it.t }));
-  reorder();
+  reorder(); layoutCards(layer, V.items);
   sparkle(it);
   SFX.chime();
   banner(it);
@@ -202,16 +203,33 @@ function say(html) {
   SFX.soft();
 }
 
+/* ── 💌 3D 광장의 카드 벽: 3D 안에서는 카드가 겹쳐 보이니, 화면 양옆에 겹치지 않게 줄 세워 보여 준다 ── */
+function renderCardWall() {
+  var w = $('cardwall');
+  if (!w) { w = document.createElement('div'); w.id = 'cardwall'; w.className = 'cardwall'; w.innerHTML = '<div class="cw cw-l"></div><div class="cw cw-r"></div>'; $('p3').appendChild(w); }
+  var ids = Object.keys(V.items).filter(function (id) { var it = V.items[id]; return it.t === 'card' && !it.hid; })
+    .sort(function (a, b) { return (V.items[a].at || 0) - (V.items[b].at || 0); });
+  w.classList.toggle('hidden', !V.p3 || V.view !== 'plaza' || !ids.length);
+  var half = Math.ceil(ids.length / 2);
+  var html = function (id) { var it = V.items[id]; return '<button class="cwc" data-id="' + esc(id) + '" style="background:' + esc(it.c || CARD_COLORS[0]) + '"><p>' + esc(it.txt) + '</p><b>' + esc(it.n) + '</b></button>'; };
+  // 많아지면 글자를 줄인다 (한쪽 13장까지 들어가게)
+  w.style.setProperty('--cwn', Math.max(5, half));
+  w.querySelector('.cw-l').innerHTML = ids.slice(0, half).map(html).join('');
+  w.querySelector('.cw-r').innerHTML = ids.slice(half).map(html).join('');
+  w.querySelectorAll('.cwc').forEach(function (b) { b.onclick = function () { bigCard(V.items[b.dataset.id]); }; });
+}
+
 /* ── 🧊 3D 광장 켜기: 2D 판·지도는 숨기고(계속 돌림) 3D 장면을 띄운다 ── */
 function start3D() {
   if (V.p3 || !window.createPlaza || !V.c) return;
   try {
     $('p3').classList.remove('hidden');
-    V.p3 = window.createPlaza($('p3'), { names: V.names, onCard: bigCard });
+    V.p3 = window.createPlaza($('p3'), { names: V.names, onCard: bigCard, cards: false });
     $('board').classList.add('hidden'); $('map').classList.add('hidden');
     V.p3.setItems(V.items, { animate: false });
     V.p3.setVillages(V.roster, V.mailbox, V.deliv);
     if (V.view === 'map') V.p3.setView('map');
+    renderCardWall();
   } catch (e) {
     console.warn('3D 광장을 켜지 못해 2D로 보여 줘요', e);
     V.p3 = null; $('p3').classList.add('hidden'); $('board').classList.toggle('hidden', V.view !== 'plaza'); $('map').classList.toggle('hidden', V.view !== 'map');

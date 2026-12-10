@@ -51,7 +51,7 @@ classes/{코드}/roster/{번호2자리}   {n:이름}  누구나 읽기, 교사�
 classes/{코드}/keys/{번호}          학생이 정한 비밀번호 4자리 — 아무도 못 읽음(교사도). 비어 있을 때만 학생이 쓸 수 있음, 교사는 지우기(초기화)만
 classes/{코드}/try/{uid}            학생이 넣은 비밀번호 (자기 것만)
 classes/{코드}/claim/{번호}         그 이름을 쓰는 기기 uid — try가 keys와 같을 때만 쓸 수 있음(기기 바꿔도 번호 알면 다시 잡힘). 교사 화면의 '비밀번호 정함 ✅'은 claim으로 판단
-classes/{코드}/items/{id}           {no,n,uid,t:orn|gift|card|stk,x,y,at, img|txt+c|e, s?, hid?}  만든 학생만 고치기·빼기(no·t·uid·hid는 못 바꿈)
+classes/{코드}/items/{id}           {no,n,uid,t:orn|gift|card|stk,x,y,at, img|txt+c|e, s?, hid?, f?(오너먼트 방향 0앞·1오른쪽·2뒤·3왼쪽)}  만든 학생만 고치기·빼기(no·t·uid·hid는 못 바꿈)
 classes/{코드}/letters/{받는번호}/{id}  {from,fn,txt,at,read?}  🔒 받는 학생(claim)만 읽기. 교사도 못 읽음
 classes/{코드}/sent/{보낸번호}/{id}     {to,tn,txt,at}  보낸 학생만
 classes/{코드}/reports/{id}         학생이 '선생님께 알리기'한 편지 사본 — 교사만 읽기
@@ -73,6 +73,9 @@ classes/{코드}/mailbox/{받는번호}/{id} {at}  봉투 표시 — 누구나 �
 - 3D: 자리 고르기는 언제나 2D 판에서(정확하고 쉬움). 3D는 2D 좌표를 받아 보여 주기만 한다 → 좌표 규칙(BOARD/TREE)을 바꾸면 `plaza3d.js`의 `placeFor`도 함께 고친다.
 - 학생 3D(`world3d.js`): 작품 올리기·편지·선물은 언제나 student.js의 2D 창(모달 z 2000)으로 한다 → 3D 덮개(`.w3wrap`)는 z 1500. 올리고 나면 `showOnTree()`로 광장 트리 앞에 세워 걸리는 걸 보여 줌. 집 안 봉투: 주인은 `inbox`(내용 있음), 손님은 `mailbox`(봉투 표시만) — 손님 화면에 letters를 읽지 않는다.
 - 집 안은 불빛이 가까워 빛 번짐을 약하게(`makeRenderer.render(sc)`가 장면에 따라 bloom 세기 조절), 흰 그림·액자 색은 0xd0d0d0 근처.
+- 🎄 오너먼트 방향 `f`: 올리기 창에서 앞·오른쪽·뒤·왼쪽 고름 → `placeFor`가 트리 둘레 각도 face·90°±45°로 놓음(f 없는 예전 작품은 앞쪽 ±77°). TV 3D 카메라는 80초에 한 바퀴 돌고, 새 작품이 오면 그쪽으로 7초 돌아감. 학생은 올린 뒤 `showOnTree(face)`로 그쪽에 섬.
+- 💌 카드 겹침 방지: 2D 판은 `layoutCards`(트리 양옆 4열×7칸, 누른 자리와 가까운 빈칸), 3D 학생 마을은 트리 둘레 r 10.5 '카드 정원'에 고르게 세움, TV 3D는 카드 스프라이트를 숨기고(`cards:false`) 화면 양옆 HTML 카드 벽(`renderCardWall`).
+- 🏡 집 안 거실 트리에 그 집 주인의 오너먼트도 걸림(봉투 줄 사이, 최대 14개) — 광장과 집 둘 다 보임.
 - 3D 글자(이름표·카드·마을 간판)는 캔버스로 그린 그림. 흰색이 블룸에 번지지 않게 SpriteMaterial color를 0xe6e6e6으로 살짝 낮춰 둔다.
 
 ### 검증 (푸시 전)

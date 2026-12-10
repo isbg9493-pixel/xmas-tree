@@ -121,6 +121,7 @@ try:
     fa.locator('.w3b[data-a=compose]').click(); pg.wait_for_timeout(500)
     print('choose kinds:', fa.locator('#modal .act').count())
     fa.locator('#modal .act-orn').click(); pg.wait_for_timeout(300)
+    fa.locator('#faces [data-f="2"]').click()
     fa.locator('#file').set_input_files('test_orn.png'); pg.wait_for_timeout(1000)
     bb=fa.locator('#pb').bounding_box(); fa.locator('#pb').click(position={'x':bb['width']*0.42,'y':bb['height']*0.6}); pg.wait_for_timeout(300)
     fa.locator('#send').click(); pg.wait_for_timeout(3500)
@@ -130,6 +131,10 @@ try:
     print('3D mine edit buttons:', fa.locator('#modal [data-edit]').count())
     fa.locator('#modal [data-edit]').first.click(); pg.wait_for_timeout(400)
     print('3D edit modal:', fa.locator('#modal h3').inner_text()); fa.locator('#modal [data-close]').first.click(); pg.wait_for_timeout(300)
+    print('orn face saved:', [v.get('f') for v in pg.evaluate('window.__DB.data')['classes'][code]['items'].values() if v['t']=='orn'])
+    pg.wait_for_timeout(3000); vf=pg.frame(url=lambda u:'tree.html' in u)
+    if '광장' in vf.locator('#bMap').inner_text(): vf.evaluate("document.getElementById('bMap').click()"); pg.wait_for_timeout(3500)
+    pg.locator('#v').screenshot(path='w6_tv.png')
     fa.locator('.w3b[data-a=home]').click(); pg.wait_for_timeout(1500)
     # 봉투 누르기: 화면 가운데 위쪽(트리) 여러 곳을 눌러 편지 창이 뜨는지
     cv=fa.locator('#w3wrap canvas').bounding_box(); ep=fa.evaluate("S.w3.envPoint()"); print('env point', ep)
