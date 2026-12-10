@@ -1,0 +1,39 @@
+/* TV 트리 화면 — 화면을 가득 채우는 16:9 판 */
+body.tv{background:#0b1a2e;color:#fff;height:100vh;overflow:hidden;display:flex;flex-direction:column}
+.tvbar{display:flex;align-items:center;gap:16px;padding:10px 18px;background:rgba(0,0,0,.25);flex:none}
+.tvbar h1{margin:0;font-size:24px;color:#ffe9a8;white-space:nowrap}
+.count{font-size:18px;font-weight:700;opacity:.9}
+.lock{background:#fff3;padding:4px 12px;border-radius:99px;font-weight:800}
+.tools{margin-left:auto;display:flex;gap:8px}
+.tb{background:#ffffff1c;color:#fff;padding:8px 12px;font-size:15px;border-radius:10px}
+.tb.on{background:#f2c14e;color:#3a2600}
+.stagewrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;position:relative;padding:8px}
+.stagewrap .board{height:100%;width:auto;max-width:100%;aspect-ratio:16/9;border-radius:14px}
+@supports not (aspect-ratio:16/9){.stagewrap .board{width:100%;height:auto}}
+.board:not(.names) .tag{display:none}
+#snow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:30}
+.fxl{position:absolute;inset:0;pointer-events:none;z-index:40}
+.it-card{cursor:zoom-in}
+/* 새 작품이 걸릴 때 */
+.arrive-orn{animation:drop 1.4s cubic-bezier(.3,1.25,.5,1) both}
+@keyframes drop{0%{transform:translate(-50%,-60cqw) rotate(-25deg);opacity:0}55%{opacity:1}75%{transform:translate(-50%,-6%) rotate(14deg)}88%{transform:translate(-50%,-6%) rotate(-7deg)}100%{transform:translate(-50%,-6%) rotate(0)}}
+.arrive-gift{animation:gdrop 1.2s cubic-bezier(.3,1.4,.5,1) both}
+@keyframes gdrop{0%{transform:translate(-50%,-260%) scale(.6);opacity:0}70%{transform:translate(-50%,-100%) scale(1.08,.92);opacity:1}100%{transform:translate(-50%,-100%) scale(1)}}
+.arrive-card{animation:fly 1.2s ease both}
+@keyframes fly{0%{transform:translate(-50%,-50%) translateX(60cqw) rotate(30deg);opacity:0}100%{transform:translate(-50%,-50%);opacity:1}}
+.arrive-stk{animation:spin 1s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes spin{0%{transform:translate(-50%,-50%) scale(0) rotate(-180deg)}100%{transform:translate(-50%,-50%) scale(1)}}
+.arrive{z-index:25}
+.arrive img{filter:drop-shadow(0 0 1.4cqw rgba(255,240,150,.95))}
+.spk{position:absolute;font-style:normal;color:#ffe58a;font-size:1.6cqw;transform:translate(-50%,-50%);animation:spk 1.4s ease-out forwards;text-shadow:0 0 .8cqw #fff5c0}
+@keyframes spk{0%{opacity:1;transform:translate(-50%,-50%) scale(.4)}100%{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(1.2)}}
+.banner{position:absolute;left:50%;top:18px;transform:translate(-50%,-150%);background:rgba(200,16,46,.92);color:#fff;font-size:26px;padding:12px 26px;border-radius:99px;box-shadow:0 8px 30px rgba(0,0,0,.35);z-index:60;white-space:nowrap;opacity:0}
+.banner.show{animation:ban 3.2s ease both}
+@keyframes ban{0%{transform:translate(-50%,-150%);opacity:0}12%,80%{transform:translate(-50%,0);opacity:1}100%{transform:translate(-50%,-150%);opacity:0}}
+.join{position:absolute;right:22px;bottom:22px;background:#fff;color:var(--ink);border-radius:16px;padding:12px;text-align:center;display:flex;flex-direction:column;gap:4px;align-items:center;z-index:50;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.join b{font-size:18px;color:var(--red)}
+.join small{color:var(--sub)}
+.bigcard{max-width:min(720px,90vw);padding:40px 48px;border-radius:20px;color:#2a2a2a;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+.bigcard p{font-size:40px;line-height:1.5;margin:0 0 20px;word-break:keep-all}
+.bigcard b{display:block;text-align:right;font-size:28px;color:var(--red2)}
+.modal{align-items:center}

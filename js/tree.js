@@ -1,0 +1,134 @@
+/**
+ * TV 트리 화면 (tree.html?c=학급코드) — 교실 TV·전자칠판
+ *
+ *  - 처음 열 때는 지금까지 걸린 작품을 조용히 다 그린다
+ *  - 그 뒤 새로 들어온 작품은 위에서 내려와 흔들리며 걸린다 + 반짝 + 종소리 + "○○의 오너먼트가 걸렸어요!"
+ *  - 카드를 누르면 크게 보기, 눈 내리기, 이름표 켜기/끄기, 학생 입장 QR, 전체 화면
+ *  - 숨긴 작품(hid)은 그리지 않는다. 편지는 TV에 절대 나오지 않는다(읽을 권한도 없음).
+ */
+'use strict';
+
+var V = { c: '', meta: null, items: {}, shown: {}, first: true, names: store('xt_tv_names') !== false, queue: [], busy: false };
+
+fbReady.then(start, fbFail);
+
+function start() {
+  var c = (qs('c') || '').replace(/\D/g, '');
+  if (c.length !== 4) return askCode();
+  V.c = c;
+  $('board').innerHTML = boardSkeleton('<canvas id="snow"></canvas><div class="fxl" id="fxl"></div>');
+  $('board').classList.toggle('names', V.names);
+  snow();
+  FB.on('classes/' + c + '/meta', function (m) {
+    V.meta = m;
+    if (!m) { $('title').textContent = '없는 학급이에요'; return; }
+    $('title').textContent = m.name + ' 크리스마스트리';
+    $('lock').classList.toggle('hidden', !m.locked);
+  });
+  FB.on('classes/' + c + '/items', function (it) { V.items = it || {}; sync(); });
+  var url = pageURL('index.html', { c: c });
+  $('qrUrl').textContent = '학급 코드 ' + c;
+  try { new QRCode($('qr'), { text: url, width: 150, height: 150, correctLevel: QRCode.CorrectLevel.M }); } catch (e) {}
+  $('bName').onclick = function () { V.names = !V.names; store('xt_tv_names', V.names); $('board').classList.toggle('names', V.names); };
+  $('bQr').onclick = function () { $('join').classList.toggle('hidden'); };
+  $('bFull').onclick = function () { var d = document.documentElement; if (!document.fullscreenElement) (d.requestFullscreen || d.webkitRequestFullscreen || function () {}).call(d); else document.exitFullscreen(); };
+  $('bSound').onclick = function () { SFX.unlock(); SFX.chime(); $('bSound').classList.add('on'); $('bSound').textContent = '🔔 소리 켜짐'; };
+  $('board').addEventListener('click', function (e) {
+    var el = e.target.closest('.it-card'); if (!el) return;
+    var it = V.items[el.dataset.id]; if (!it) return;
+    bigCard(it);
+  });
+}
+
+function askCode() {
+  document.body.innerHTML = '<div class="fail"><div class="fail-ico">🎄</div><h2>학급 코드를 넣어 주세요</h2><input id="cc" inputmode="numeric" maxlength="4" style="max-width:200px;text-align:center;font-size:28px"><button class="btn red big" id="ok">트리 열기</button></div>';
+  $('ok').onclick = function () { var v = $('cc').value.replace(/\D/g, ''); if (v.length === 4) location.href = pageURL('tree.html', { c: v }); };
+}
+
+/** Firebase 목록과 화면을 맞춘다: 새 것은 애니메이션 줄에, 사라진 것은 지움 */
+function sync() {
+  var layer = $('board').querySelector('.layer');
+  var ids = sortItems(V.items).filter(function (id) { return !V.items[id].hid; });
+  var keep = {};
+  ids.forEach(function (id) { keep[id] = 1; });
+  // 사라졌거나 숨긴 것 지우기
+  Object.keys(V.shown).forEach(function (id) { if (!keep[id]) { var el = layer.querySelector('[data-id="' + CSS.escape(id) + '"]'); if (el) el.remove(); delete V.shown[id]; } });
+  ids.forEach(function (id) {
+    if (V.shown[id]) return;
+    V.shown[id] = 1;
+    if (V.first) layer.insertAdjacentHTML('beforeend', itemHTML(id, V.items[id], { name: true }));
+    else V.queue.push(id);
+  });
+  if (V.first) { V.first = false; reorder(); }
+  count();
+  pump();
+}
+/** 겹침 순서 다시 맞추기 (스티커 → 선물 → 오너먼트 → 카드) */
+function reorder() {
+  var layer = $('board').querySelector('.layer');
+  sortItems(V.items).forEach(function (id) { var el = layer.querySelector('[data-id="' + CSS.escape(id) + '"]'); if (el) layer.appendChild(el); });
+}
+/** 새 작품을 하나씩 (여러 명이 동시에 내도 차례로 보이게) */
+function pump() {
+  if (V.busy || !V.queue.length) return;
+  var id = V.queue.shift(), it = V.items[id];
+  if (!it || it.hid) return pump();
+  V.busy = true;
+  var layer = $('board').querySelector('.layer');
+  layer.insertAdjacentHTML('beforeend', itemHTML(id, it, { name: true, cls: 'arrive arrive-' + it.t }));
+  reorder();
+  sparkle(it);
+  SFX.chime();
+  banner(it);
+  setTimeout(function () {
+    var el = layer.querySelector('[data-id="' + CSS.escape(id) + '"]');
+    if (el) el.classList.remove('arrive', 'arrive-' + it.t);
+    V.busy = false; pump();
+  }, V.queue.length > 3 ? 900 : 1800);
+}
+function sparkle(it) {
+  var f = $('fxl'); if (!f) return;
+  for (var i = 0; i < 14; i++) {
+    var s = document.createElement('i');
+    s.className = 'spk';
+    var a = Math.random() * Math.PI * 2, d = 3 + Math.random() * 5;
+    s.style.left = (it.x * 100) + '%'; s.style.top = (it.y * 100 + (it.t === 'orn' ? 3 : 0)) + '%';
+    s.style.setProperty('--dx', (Math.cos(a) * d) + 'cqw'); s.style.setProperty('--dy', (Math.sin(a) * d) + 'cqw');
+    s.textContent = ['✦', '✧', '★', '❄'][i % 4];
+    f.appendChild(s);
+    setTimeout(function (el) { el.remove(); }.bind(null, s), 1500);
+  }
+}
+function banner(it) {
+  var b = $('banner');
+  b.innerHTML = '✨ <b>' + esc(it.n) + '</b>의 ' + (KINDS[it.t] || KINDS.orn).name + (it.t === 'stk' ? '가' : '이(가)') + ' 걸렸어요!';
+  b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
+}
+function count() {
+  var c = { orn: 0, gift: 0, card: 0, stk: 0 };
+  Object.keys(V.items).forEach(function (id) { var it = V.items[id]; if (it && !it.hid && c[it.t] != null) c[it.t]++; });
+  $('count').innerHTML = '🎄 ' + c.orn + ' · 🎁 ' + c.gift + ' · 💌 ' + c.card + ' · ⭐ ' + c.stk;
+}
+function bigCard(it) {
+  var m = document.createElement('div'); m.className = 'modal'; m.id = 'modal';
+  m.innerHTML = '<div class="bigcard pop" style="background:' + esc(it.c || CARD_COLORS[0]) + '"><p>' + esc(it.txt) + '</p><b>From. ' + esc(it.n) + '</b></div>';
+  m.onclick = function () { m.remove(); };
+  document.body.appendChild(m);
+}
+
+/* ── 눈 내리기 (판 위 캔버스) ── */
+function snow() {
+  var cv = $('snow'), cx = cv.getContext('2d'), fl = [];
+  function size() { var r = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1); cv.width = r.width * dpr; cv.height = r.height * dpr; }
+  size(); window.addEventListener('resize', size);
+  for (var i = 0; i < 90; i++) fl.push({ x: Math.random(), y: Math.random(), r: 0.6 + Math.random() * 1.8, v: 0.0006 + Math.random() * 0.0012, w: Math.random() * 6 });
+  (function tick() {
+    var W = cv.width, H = cv.height, k = W / 1000;
+    cx.clearRect(0, 0, W, H); cx.fillStyle = 'rgba(255,255,255,.85)';
+    fl.forEach(function (f) {
+      f.y += f.v; f.w += 0.01; if (f.y > 1.02) { f.y = -0.02; f.x = Math.random(); }
+      cx.beginPath(); cx.arc((f.x + Math.sin(f.w) * 0.004) * W, f.y * H, f.r * k, 0, 6.283); cx.fill();
+    });
+    requestAnimationFrame(tick);
+  })();
+}

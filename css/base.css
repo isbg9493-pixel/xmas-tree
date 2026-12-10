@@ -1,0 +1,76 @@
+/* 우리 반 크리스마스트리 — 공통 디자인 (학생·TV·교사·설정 화면이 함께 쓴다)
+   색은 수업 PPT와 같게: 진초록 · 크리스마스 빨강 · 금색. 바꿀 땐 :root 변수만 고친다. */
+:root{
+  --green:#17402f; --green2:#1f6b4a; --red:#c8102e; --red2:#8c1c2b; --gold:#e3a72f; --gold2:#f2c14e;
+  --ink:#1e2a24; --sub:#6b7f75; --bg:#eef3ef; --card:#ffffff; --line:#dde6e0; --ok:#1f9d55; --bad:#d64545;
+  --night1:#0f2340; --night2:#2b5c7e; --snow:#eef4f8;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%;overflow-x:hidden}
+body{font-family:Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;color:var(--ink);background:var(--bg);touch-action:manipulation;word-break:keep-all}
+button{font-family:inherit;cursor:pointer;border:0;border-radius:14px;font-weight:700;transition:transform .08s,filter .15s}
+button:active{transform:scale(.97)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:12px 20px;font-size:17px;background:#e4ece6;color:var(--ink);text-decoration:none;border-radius:14px;font-weight:700}
+.btn:hover{filter:brightness(.97)}
+.btn.red{background:var(--red);color:#fff;box-shadow:0 6px 18px rgba(200,16,46,.25)}
+.btn.green{background:var(--green2);color:#fff}
+.btn.gold{background:linear-gradient(180deg,var(--gold2),var(--gold));color:#3a2600}
+.btn.ghost{background:transparent;border:1.5px solid var(--line)}
+.btn.big{padding:16px 26px;font-size:20px;border-radius:18px}
+.btn.sm{padding:8px 12px;font-size:14px;border-radius:10px}
+input,select,textarea{font-family:inherit;font-size:17px;padding:12px 14px;border-radius:12px;border:1.5px solid var(--line);background:#fff;color:var(--ink);outline:none;width:100%}
+input:focus,textarea:focus,select:focus{border-color:var(--green2)}
+textarea{resize:vertical;line-height:1.6}
+.card{background:var(--card);border-radius:20px;padding:20px;box-shadow:0 4px 18px rgba(23,64,47,.08)}
+.hidden{display:none!important}
+.muted{color:var(--sub)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);background:#17402fee;color:#fff;padding:14px 22px;border-radius:14px;font-size:17px;z-index:3000;max-width:90vw;white-space:pre-line;text-align:center}
+.toast:empty{display:none}
+.conn{position:fixed;left:0;right:0;top:0;z-index:4000;background:var(--bad);color:#fff;text-align:center;font-weight:800;padding:6px;font-size:15px;transform:translateY(-100%);transition:transform .3s}
+.conn.bad{transform:none}
+.fail{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center}
+.fail-ico{font-size:80px}
+.fail h2{margin:0;font-size:28px}
+.fail p{color:var(--sub);font-size:18px;max-width:560px;line-height:1.6}
+.fadein{animation:fadein .35s ease both}
+@keyframes fadein{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.pop{animation:pop .5s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes pop{0%{transform:scale(.3);opacity:0}100%{transform:scale(1);opacity:1}}
+.shake{animation:shake .45s}
+@keyframes shake{0%,100%{transform:none}25%{transform:translateX(-10px)}50%{transform:translateX(8px)}75%{transform:translateX(-5px)}}
+/* 창(모달) */
+.modal{position:fixed;inset:0;z-index:2000;background:rgba(15,35,30,.55);display:flex;align-items:flex-end;justify-content:center;padding:0}
+.modal>.sheet{background:#fff;width:min(720px,100%);max-height:94vh;overflow:auto;border-radius:24px 24px 0 0;padding:22px 22px 28px;animation:up .3s ease both}
+@media (min-width:760px){.modal{align-items:center}.modal>.sheet{border-radius:24px}}
+@keyframes up{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+.sheet h3{margin:0 0 12px;font-size:22px}
+.x{position:sticky;top:0;z-index:10;float:right;background:#eef3ef;width:40px;height:40px;border-radius:50%;font-size:20px}
+
+/* ────────────── 트리 판 (TV · 미니 트리 공통) ──────────────
+   판은 16:9. 안의 크기는 cqw(판 너비의 1%)로 정해서 TV든 아이패드든 같은 비율로 보인다. */
+.board{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:18px;container-type:inline-size;user-select:none;-webkit-user-select:none}
+.board .sky{position:absolute;inset:0;background:linear-gradient(180deg,var(--night1) 0%,#1b3d63 55%,var(--night2) 100%)}
+.board .sky::after{content:"";position:absolute;inset:0;background-image:radial-gradient(circle,rgba(255,255,255,.8) 0 1px,transparent 1.6px),radial-gradient(circle,rgba(255,255,255,.5) 0 1px,transparent 1.5px);background-size:9cqw 9cqw,13cqw 13cqw;background-position:0 0,4cqw 6cqw;opacity:.7}
+.board .ground{position:absolute;left:-5%;right:-5%;bottom:-6%;height:20%;background:var(--snow);border-radius:50% 50% 0 0/40% 40% 0 0}
+.board .treeimg{position:absolute;transform:translateX(0);pointer-events:none}
+.board .layer{position:absolute;inset:0}
+.it{position:absolute;transform:translate(-50%,-50%)}
+.it img{display:block;width:100%;height:auto;filter:drop-shadow(0 .25cqw .35cqw rgba(0,0,0,.35));pointer-events:none}
+.it-orn{transform:translate(-50%,-6%);transform-origin:50% 0}
+.it-orn .hook{position:absolute;left:50%;top:-1.4cqw;width:.15cqw;height:1.6cqw;background:var(--gold2);transform:translateX(-50%)}
+.it-gift{transform:translate(-50%,-100%)}
+.it .tag{position:absolute;left:50%;bottom:-1.2cqw;transform:translateX(-50%);font-style:normal;font-size:.85cqw;font-weight:800;background:rgba(255,255,255,.9);color:var(--green);padding:.1cqw .6cqw;border-radius:99px;white-space:nowrap}
+.it .stk{display:block;font-size:3.6cqw;line-height:1;text-align:center;filter:drop-shadow(0 .2cqw .3cqw rgba(0,0,0,.35))}
+.it .note{border-radius:.6cqw;padding:.7cqw .8cqw .6cqw;box-shadow:0 .3cqw .8cqw rgba(0,0,0,.3);transform:rotate(-3deg)}
+.it-card:nth-child(2n) .note{transform:rotate(3deg)}
+.it .note p{margin:0;font-size:.95cqw;line-height:1.35;color:#2a2a2a;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;word-break:break-all}
+.it .note b{display:block;text-align:right;font-size:.8cqw;color:var(--red2);margin-top:.3cqw}
+.it.hid{opacity:.25;filter:grayscale(1)}
+.it.mine{outline:.3cqw dashed var(--gold2);outline-offset:.3cqw;border-radius:.6cqw}
+/* 흔들흔들 (TV에서 계속) */
+.swing .it-orn{animation:sway 4s ease-in-out infinite}
+.swing .it-orn:nth-child(3n){animation-duration:5s;animation-delay:-1s}
+.swing .it-orn:nth-child(3n+1){animation-duration:4.6s;animation-delay:-2.2s}
+@keyframes sway{0%,100%{transform:translate(-50%,-6%) rotate(-3deg)}50%{transform:translate(-50%,-6%) rotate(3deg)}}

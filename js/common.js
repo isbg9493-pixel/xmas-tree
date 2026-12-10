@@ -1,0 +1,220 @@
+/**
+ * 우리 반 크리스마스트리 — 공통 도구 (학생·TV·교사 화면이 함께 쓴다)
+ *
+ *  - 시작 신호(fbReady), 연결 표시, 알림(toast), 저장(store), 글자 안전하게(esc)
+ *  - 트리 판(board) 좌표: 모든 작품 위치는 판 크기에 대한 비율(x, y = 0~1)로 저장한다
+ *    → TV(큰 화면)와 아이패드 미니 트리가 같은 좌표를 쓴다
+ *  - 작품 그리기(itemHTML), 걸 수 있는 자리 판단(zoneOK)
+ *  - 그림 손질(prepImage): 흰 배경 지우기 → 빈 테두리 자르기 → 작게 줄이기 (Firebase 무료 용량 안에서 쓰려고)
+ */
+'use strict';
+
+/* ── 시작 신호: fb.js(모듈)가 연결을 마치면 풀린다 ── */
+var fbReady = new Promise(function (res, rej) { window.__fbResolve = res; window.__fbReject = rej; });
+function setConn(ok) { var c = document.getElementById('conn'); if (c) c.classList.toggle('bad', !ok); }
+window.setConn = setConn;
+
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function store(k, v) {
+  try {
+    if (v === undefined) { var s = localStorage.getItem(k); return s == null ? null : JSON.parse(s); }
+    if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v));
+  } catch (e) { return null; }
+}
+function toast(msg, ms) {
+  var t = $('toast'); if (!t) return;
+  t.textContent = msg; t.classList.remove('hidden');
+  clearTimeout(t._h); t._h = setTimeout(function () { t.classList.add('hidden'); }, ms || 3200);
+}
+function qs(k) { return new URLSearchParams(location.search).get(k); }
+/** 지금 주소의 폴더 (index.html, tree.html 주소를 만들 때) */
+function baseURL() { return location.origin + location.pathname.replace(/[^/]*$/, ''); }
+/** 다른 화면 주소: 기본 Firebase가 아니면 ?fb= 를 붙여 준다 */
+function pageURL(page, params) {
+  var p = new URLSearchParams(params || {});
+  if (window.FB && window.FB.fbParam) p.set('fb', window.FB.fbParam);
+  var s = p.toString();
+  return baseURL() + page + (s ? '?' + s : '');
+}
+function timeAgo(t) {
+  var d = Math.max(0, (Date.now() - (t || 0)) / 1000);
+  if (d < 60) return '방금';
+  if (d < 3600) return Math.floor(d / 60) + '분 전';
+  if (d < 86400) return Math.floor(d / 3600) + '시간 전';
+  var dt = new Date(t); return (dt.getMonth() + 1) + '월 ' + dt.getDate() + '일';
+}
+
+/** Firebase 연결 실패 화면 */
+function fbFail(err) {
+  var code = String(err && (err.code || err.message) || err);
+  var msg = code === 'NO_CONFIG'
+    ? '이 주소에는 Firebase 연결 정보가 없어요. 선생님이 알려 준 주소(QR)로 다시 들어와 주세요. (선생님이라면 setup.html에서 연결부터 해 주세요)'
+    : /operation-not-allowed|admin-restricted/.test(code)
+      ? 'Firebase에서 "익명 로그인"이 꺼져 있어요. 설정 안내 2단계를 확인해 주세요.'
+      : '연결하지 못했어요 (' + code + '). 인터넷을 확인하고 새로고침해 주세요.';
+  document.body.innerHTML = '<div class="fail"><div class="fail-ico">🎄</div><h2>연결할 수 없어요</h2><p>' + esc(msg) + '</p>' +
+    '<button class="btn red" onclick="location.reload()">새로고침</button></div>';
+}
+
+/* ────────────────────────────────────────────────────────────
+ *  트리 판 (16:9)
+ *  트리 그림(img/tree.png, 800×1000)은 판 높이의 92%, 위에서 4% 자리, 가운데.
+ *  그림 안에서 실제 나무가 있는 곳: 꼭대기(400,180) ~ 아래 끝(y 900), 아래 반폭 380
+ * ──────────────────────────────────────────────────────────── */
+var BOARD = { W: 1920, H: 1080 };
+var TREE = (function () {
+  var h = BOARD.H * 0.92, w = h * 0.8;
+  return { left: (BOARD.W - w) / 2, top: BOARD.H * 0.04, w: w, h: h };
+})();
+
+/** 종류별 정보: 이름, 판 너비 대비 크기(%), 한 사람이 낼 수 있는 기본 개수 */
+var KINDS = {
+  orn:  { name: '오너먼트', ico: '🎄', w: 6.4, max: 3 },
+  gift: { name: '받고 싶은 선물', ico: '🎁', w: 8.2, max: 2 },
+  card: { name: '카드', ico: '💌', w: 9.5, max: 1 },
+  stk:  { name: '스티커', ico: '⭐', w: 4.2, max: 2 }
+};
+/** 배경 스티커 (그림 파일 없이 이모지로 — 아이패드·TV 모두 잘 보임) */
+var STICKERS = ['❄️', '⭐', '🌙', '🛷', '🦌', '⛄', '🎅', '🔔', '🍪', '🕯️', '🧦', '🎶'];
+var CARD_COLORS = ['#fff6d8', '#ffe3e3', '#e3f4ea', '#e6efff', '#f3e6ff'];
+
+/** 판 좌표(0~1) → 트리 그림 안 좌표(800×1000 기준) */
+function toTreeXY(x, y) {
+  return { ix: (x * BOARD.W - TREE.left) / TREE.w * 800, iy: (y * BOARD.H - TREE.top) / TREE.h * 1000 };
+}
+/** 이 종류를 여기에 걸어도 되나? → '' 이면 OK, 아니면 안내 문구 */
+function zoneOK(kind, x, y) {
+  if (x < 0.03 || x > 0.97 || y < 0.04 || y > 0.97) return '판 가장자리 말고 조금 안쪽을 눌러 주세요.';
+  if (kind === 'orn') {
+    var p = toTreeXY(x, y);
+    if (p.iy < 215 || p.iy > 860) return '오너먼트는 트리 가지 위를 눌러 주세요.';
+    var half = (p.iy - 180) / (900 - 180) * 380 * 0.9;
+    if (Math.abs(p.ix - 400) > half) return '오너먼트는 트리 가지 위를 눌러 주세요.';
+    return '';
+  }
+  if (kind === 'gift') return (y >= 0.82 && x >= 0.12 && x <= 0.88) ? '' : '선물은 트리 아래 눈밭을 눌러 주세요.';
+  return '';
+}
+
+/** 작품 하나 → 판 위 HTML. opt.name: 이름표 보이기, opt.mine: 내 것 강조, opt.cls: 추가 클래스 */
+function itemHTML(id, it, opt) {
+  opt = opt || {};
+  var k = KINDS[it.t] || KINDS.orn;
+  var cls = 'it it-' + it.t + (opt.mine ? ' mine' : '') + (it.hid ? ' hid' : '') + (opt.cls ? ' ' + opt.cls : '');
+  var st = 'left:' + (it.x * 100) + '%;top:' + (it.y * 100) + '%;width:' + (k.w * (it.s || 1)) + '%;';
+  var inner = '';
+  if (it.t === 'orn' || it.t === 'gift') inner = '<img src="' + esc(it.img) + '" alt="' + esc(it.n) + '의 ' + k.name + '" draggable="false">';
+  else if (it.t === 'card') inner = '<div class="note" style="background:' + esc(it.c || CARD_COLORS[0]) + '"><p>' + esc(it.txt) + '</p><b>' + esc(it.n) + '</b></div>';
+  else inner = '<span class="stk">' + esc(it.e || '⭐') + '</span>';
+  var tag = (opt.name && (it.t === 'orn' || it.t === 'gift')) ? '<i class="tag">' + esc(it.n) + '</i>' : '';
+  if (it.t === 'orn') inner = '<span class="hook"></span>' + inner;
+  return '<div class="' + cls + '" data-id="' + esc(id) + '" style="' + st + '">' + inner + tag + '</div>';
+}
+
+/** 판 뼈대 (배경 + 트리). 작품은 .layer 안에 그린다 */
+function boardSkeleton(extra) {
+  return '<div class="sky"></div><div class="ground"></div>' +
+    '<img class="treeimg" src="img/tree.png" alt="크리스마스트리" draggable="false" style="left:' + (TREE.left / BOARD.W * 100) + '%;top:' + (TREE.top / BOARD.H * 100) + '%;height:' + (TREE.h / BOARD.H * 100) + '%">' +
+    '<div class="layer"></div>' + (extra || '');
+}
+/** 판 위에 작품 목록 그리기 (겹침 순서: 스티커 → 선물 → 오너먼트 → 카드) */
+var Z = { stk: 1, gift: 2, orn: 3, card: 4 };
+function sortItems(items) {
+  return Object.keys(items || {}).filter(function (id) { return items[id] && items[id].t; })
+    .sort(function (a, b) { var A = items[a], B = items[b]; return (Z[A.t] - Z[B.t]) || ((A.at || 0) - (B.at || 0)); });
+}
+
+/* ────────────────────────────────────────────────────────────
+ *  그림 손질: 키노트에서 PNG로 저장한 그림(또는 사진)을 트리에 걸 수 있게
+ *   1) 너무 크면 줄여서 작업 (최대 700px)
+ *   2) 흰 배경 지우기: 가장자리에서 이어진 하얀 부분만 투명하게 (그림 안의 흰색은 남김)
+ *   3) 투명한 테두리를 잘라 내고 최대 320px로 줄여 PNG 글자(dataURL)로
+ * ──────────────────────────────────────────────────────────── */
+function loadImageFile(file) {
+  return new Promise(function (res, rej) {
+    var url = URL.createObjectURL(file);
+    var im = new Image();
+    im.onload = function () { res(im); setTimeout(function () { URL.revokeObjectURL(url); }, 1000); };
+    im.onerror = function () { rej(new Error('그림 파일을 열 수 없어요. PNG나 JPG 그림을 골라 주세요.')); };
+    im.src = url;
+  });
+}
+function prepImage(im, removeWhite) {
+  var MAXW = 700, sc = Math.min(1, MAXW / Math.max(im.naturalWidth, im.naturalHeight));
+  var w = Math.max(1, Math.round(im.naturalWidth * sc)), h = Math.max(1, Math.round(im.naturalHeight * sc));
+  var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  var cx = cv.getContext('2d', { willReadFrequently: true });
+  cx.drawImage(im, 0, 0, w, h);
+  var d = cx.getImageData(0, 0, w, h), px = d.data;
+
+  // 이미 투명 배경이면(네 귀퉁이가 투명) 흰색 지우기를 건너뛴다
+  function a(x, y) { return px[(y * w + x) * 4 + 3]; }
+  var alreadyClear = a(0, 0) < 20 && a(w - 1, 0) < 20 && a(0, h - 1) < 20 && a(w - 1, h - 1) < 20;
+
+  if (removeWhite && !alreadyClear) {
+    var seen = new Uint8Array(w * h), stack = [];
+    var isBg = function (i) { var r = px[i * 4], g = px[i * 4 + 1], b = px[i * 4 + 2], mn = Math.min(r, g, b), mx = Math.max(r, g, b); return px[i * 4 + 3] < 20 || (mn >= 228 && mx - mn <= 28); };
+    for (var x = 0; x < w; x++) { stack.push(x, (h - 1) * w + x); }
+    for (var y = 0; y < h; y++) { stack.push(y * w, y * w + w - 1); }
+    while (stack.length) {
+      var i = stack.pop();
+      if (seen[i] || !isBg(i)) continue;
+      seen[i] = 1; px[i * 4 + 3] = 0;
+      var xx = i % w, yy = (i / w) | 0;
+      if (xx > 0) stack.push(i - 1); if (xx < w - 1) stack.push(i + 1);
+      if (yy > 0) stack.push(i - w); if (yy < h - 1) stack.push(i + w);
+    }
+    // 가장자리 부드럽게: 지운 곳 옆의 밝은 점은 반투명으로 (흰 테두리 띠가 남지 않게)
+    for (var j = 0; j < w * h; j++) {
+      if (seen[j] || px[j * 4 + 3] === 0) continue;
+      var jx = j % w, jy = (j / w) | 0;
+      var near = (jx > 0 && seen[j - 1]) || (jx < w - 1 && seen[j + 1]) || (jy > 0 && seen[j - w]) || (jy < h - 1 && seen[j + w]);
+      if (!near) continue;
+      var mn2 = Math.min(px[j * 4], px[j * 4 + 1], px[j * 4 + 2]);
+      if (mn2 > 170) px[j * 4 + 3] = Math.round(px[j * 4 + 3] * Math.max(0, Math.min(1, (255 - mn2) / 85)));
+    }
+    cx.putImageData(d, 0, 0);
+  }
+
+  // 투명 테두리 자르기
+  var x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (var yy2 = 0; yy2 < h; yy2++) for (var xx2 = 0; xx2 < w; xx2++) {
+    if (px[(yy2 * w + xx2) * 4 + 3] > 16) { if (xx2 < x0) x0 = xx2; if (xx2 > x1) x1 = xx2; if (yy2 < y0) y0 = yy2; if (yy2 > y1) y1 = yy2; }
+  }
+  if (x1 < 0) return { err: '그림이 거의 비어 있어요. 다른 그림을 골라 주세요.' };
+  var pad = 4; x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(w - 1, x1 + pad); y1 = Math.min(h - 1, y1 + pad);
+  var cw = x1 - x0 + 1, ch = y1 - y0 + 1;
+
+  var out = function (max) {
+    var s2 = Math.min(1, max / Math.max(cw, ch));
+    var o = document.createElement('canvas'); o.width = Math.max(1, Math.round(cw * s2)); o.height = Math.max(1, Math.round(ch * s2));
+    var ox = o.getContext('2d'); ox.imageSmoothingQuality = 'high';
+    ox.drawImage(cv, x0, y0, cw, ch, 0, 0, o.width, o.height);
+    return o.toDataURL('image/png');
+  };
+  var url = out(320);
+  if (url.length > 380000) url = out(240);
+  if (url.length > 380000) url = out(180);
+  return { url: url, ratio: ch / cw, removed: removeWhite && !alreadyClear };
+}
+
+/* ── 작은 효과음 (TV에서 오너먼트가 걸릴 때) — 파일 없이 WebAudio로 ── */
+var SFX = (function () {
+  var ac = null;
+  function ctx() { if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } return ac; }
+  function tone(f, t0, dur, vol, type) {
+    var c = ctx(); if (!c) return;
+    var o = c.createOscillator(), g = c.createGain();
+    o.type = type || 'sine'; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, c.currentTime + t0);
+    g.gain.exponentialRampToValueAtTime(vol || 0.2, c.currentTime + t0 + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + t0 + dur);
+    o.connect(g); g.connect(c.destination); o.start(c.currentTime + t0); o.stop(c.currentTime + t0 + dur + 0.05);
+  }
+  return {
+    unlock: function () { var c = ctx(); if (c && c.state === 'suspended') c.resume(); },
+    chime: function () { [1318, 1568, 2093].forEach(function (f, i) { tone(f, i * 0.09, 0.9, 0.12, 'triangle'); }); },
+    soft: function () { tone(880, 0, 0.4, 0.08, 'sine'); }
+  };
+})();

@@ -1,0 +1,67 @@
+/* 교사 화면 */
+.tmain{max-width:1200px;margin:0 auto;padding:18px 18px 60px;display:flex;flex-direction:column;gap:16px}
+.thead{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.thead h1{margin:0;font-size:26px;color:var(--green)}
+.thead h1 small{font-size:16px;color:var(--sub);font-weight:600;margin-left:6px}
+.card h2{margin:0 0 12px;font-size:20px;color:var(--green)}
+.card h3{margin:18px 0 8px;font-size:17px}
+.login{max-width:460px;margin:8vh auto 0;text-align:center;display:flex;flex-direction:column;gap:12px}
+.login .row{justify-content:center}
+.big-ico{font-size:64px}
+.err{color:var(--bad);font-weight:700}
+.small{font-size:14px}
+.hint{font-size:14px;color:var(--sub)}
+.between{justify-content:space-between}
+.clist{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.cl{background:#f3f7f4;border:2px solid var(--line);padding:16px;text-align:left;display:flex;flex-direction:column;gap:4px;color:var(--ink)}
+.cl b{font-size:19px}
+.cl span{color:var(--sub);font-weight:600}
+.cl:hover{border-color:var(--red)}
+.ttabs{display:flex;gap:6px;background:#e1ebe4;padding:5px;border-radius:16px;flex-wrap:wrap}
+.ttabs button{background:transparent;padding:10px 16px;font-size:16px;color:var(--sub)}
+.ttabs button.on{background:#fff;color:var(--green);box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.badge{display:inline-block;min-width:20px;padding:1px 6px;border-radius:99px;background:#9bb3a6;color:#fff;font-size:12px;margin-left:6px}
+.badge.hot{background:var(--red)}
+.grid2{display:grid;grid-template-columns:1fr 1.3fr;gap:16px}
+@media (max-width:900px){.grid2{grid-template-columns:1fr}}
+.tbl{width:100%;border-collapse:collapse;font-size:15px}
+.tbl th,.tbl td{padding:8px;border-bottom:1px solid var(--line);text-align:left}
+.tbl th{color:var(--sub);font-weight:700}
+.mono{font-family:ui-monospace,Menlo,monospace;font-size:17px;letter-spacing:.1em}
+.igrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+.ic{background:#f6f9f7;border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:4px}
+.ic.hid{opacity:.5}
+.ic small{color:var(--sub)}
+.ith{height:110px;display:flex;align-items:center;justify-content:center;border-radius:10px;overflow:hidden}
+.ith img{max-width:100%;max-height:100%}
+.tn{padding:8px;font-size:13px;border-radius:8px;max-height:100%;overflow:hidden}
+.tn.big{font-size:52px;background:transparent}
+.checker{background-color:#fff;background-image:linear-gradient(45deg,#eee 25%,transparent 25%),linear-gradient(-45deg,#eee 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#eee 75%),linear-gradient(-45deg,transparent 75%,#eee 75%);background-size:16px 16px;background-position:0 0,0 8px,8px -8px,-8px 0}
+.rp{border:2px solid #f3c2c2;background:#fff7f7;border-radius:14px;padding:12px 14px;margin:10px 0}
+.rph{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.rph small{color:var(--sub)}
+.rp p{line-height:1.7;margin:8px 0}
+.tg{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.tg input{display:none}
+.tg .sw{flex:none;width:52px;height:30px;border-radius:99px;background:#cfd8d2;position:relative;transition:.2s;margin-top:2px}
+.tg .sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.tg input:checked+.sw{background:var(--green2)}
+.tg input:checked+.sw::after{left:25px}
+.tg b{display:block}
+.tg small{color:var(--sub)}
+.lims{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.lims label{display:flex;flex-direction:column;gap:4px;font-weight:700;font-size:14px}
+.qrrow{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.url{display:block;word-break:break-all;background:#f3f7f4;padding:8px;border-radius:8px;font-size:13px;margin-bottom:6px}
+.danger{color:var(--bad)}
+/* 개인 번호 카드 인쇄 */
+.printArea{display:none}
+@media print{
+  body>*:not(.printArea){display:none!important}
+  .printArea{display:grid!important;grid-template-columns:1fr 1fr;gap:6mm;padding:6mm}
+  .pcard{border:1.5px dashed #888;border-radius:4mm;padding:4mm;display:flex;gap:4mm;align-items:center;break-inside:avoid;font-size:11pt}
+  .pcard p{margin:1mm 0}
+  .pc{color:#555;font-size:9pt}
+  .pn{font-size:16pt;font-weight:800}
+  .pk{font-size:18pt;letter-spacing:.15em}
+}
