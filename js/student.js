@@ -441,7 +441,7 @@ function makePDF() {
   if (!pdfOn()) return toast('지금은 선생님이 선물 PDF를 닫아 두었어요.');
   if (!window.buildGiftPDF) return toast('잠시 후 다시 눌러 주세요.');
   modal('<div class="pdfwait"><div class="big">📕</div><h3>나만의 크리스마스 선물 PDF를 만들고 있어요</h3><p class="muted" id="pstep">준비 중…</p><p class="muted small">광장 트리·우리 반 오너먼트·카드와 내가 주고받은 편지가 들어가요. 편지는 이 아이패드 안에서만 만들어져요.</p></div>');
-  buildGiftPDF({ cls: S.meta ? S.meta.name : '', who: myName(), items: S.items, inbox: S.inbox, sent: S.sent,
+  buildGiftPDF({ cls: S.meta ? S.meta.name : '', who: myName(), items: S.items, inbox: S.inbox, sent: S.sent, roster: S.roster, deliv: S.deliv,
     onStep: function (n, t) { var el = $('pstep'); if (el) el.textContent = n + ' / ' + t + '쪽 만드는 중…'; }
   }).then(function (pdf) {
     S.lastPDF = pdf;
@@ -604,7 +604,7 @@ function openWorld() {
   var wrap = document.createElement('div'); wrap.className = 'w3wrap'; wrap.id = 'w3wrap';
   wrap.innerHTML = '<p class="w3load" id="w3load">🎄 크리스마스 마을로 가는 중…</p>';
   document.body.appendChild(wrap);
-  Promise.all([import(new URL('js/world3d.js?v=20261210s', location.href).href), import(new URL('js/plaza3d.js?v=20261210s', location.href).href)]).then(function (mods) {
+  Promise.all([import(new URL('js/world3d.js?v=20261210t', location.href).href), import(new URL('js/plaza3d.js?v=20261210t', location.href).href)]).then(function (mods) {
     if (!$('w3wrap')) return;
     if (!mods[1].webglOK()) throw new Error('NO_WEBGL');
     S.w3 = mods[0].createWorld(wrap, {

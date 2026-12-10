@@ -281,7 +281,7 @@ function renderMail(p) {
   };
   $('mpdf').onclick = function () {
     toast('PDF를 만드는 중이에요…', 4000);
-    buildGiftPDF({ teacher: true, cls: T.meta ? T.meta.name : '', who: TEACHER_NAME, items: T.items, inbox: T.mail, sent: mailThreads().sent })
+    buildGiftPDF({ teacher: true, cls: T.meta ? T.meta.name : '', who: TEACHER_NAME, items: T.items, roster: T.roster, deliv: T.deliv, inbox: T.mail, sent: mailThreads().sent })
       .then(function (pdf) { saveGiftPDF(pdf, (T.meta ? T.meta.name : '') + ' 선생님 우편함.pdf'); }, function () { toast('PDF를 만들지 못했어요.'); });
   };
 }

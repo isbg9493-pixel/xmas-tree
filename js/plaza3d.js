@@ -441,7 +441,7 @@ export function makeRenderer(host, scene, camera, o = {}) {
 export function createPlaza(host, opt = {}) {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(42, 16 / 9, 0.1, 400);
-  const R = makeRenderer(host, scene, camera, { bloom: opt.bloom });
+  const R = makeRenderer(host, scene, camera, { bloom: opt.bloom, maxDpr: opt.maxDpr });
   const world = buildOutdoor(scene, opt);
 
   let view = 'plaza', camT = 1, camFrom = null, sway = 0, userYaw = 0, drag = null;
@@ -497,6 +497,8 @@ export function createPlaza(host, opt = {}) {
     setView(v) { if (v === view) return; camFrom = { p: camera.position.clone(), l: look.clone() }; view = v; camT = 0; },
     setNames: (b) => world.items.setNames(b),
     bounceHouse: (no) => world.bounceHouse(no),
+    /** 📸 지금 화면을 사진으로 (선물 PDF 표지용) — 그리자마자 같은 순간에 읽어야 빈 그림이 안 나온다 */
+    snapshot(q) { R.render(); return R.renderer.domElement.toDataURL('image/jpeg', q || 0.92); },
     dispose() { alive = false; R.dispose(); }
   };
 }

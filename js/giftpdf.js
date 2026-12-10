@@ -13,7 +13,7 @@
  *
  *  만드는 법: 쪽마다 HTML을 화면 밖에 그려 html2canvas로 사진을 찍고 jsPDF로 묶는다.
  *    (jsPDF에 한글 글꼴을 넣으면 파일이 커지고 iPad에서 느려서, 쪽을 그림으로 찍는 방식이 가장 안정적)
- *    광장 트리 그림은 캔버스로 직접 그린다(html2canvas가 cqw 단위를 잘 못 읽음).
+ *    표지는 3D 광장을 화면 밖에서 그려 찍은 사진(안 되면 캔버스 2D 그림).
  */
 'use strict';
 
@@ -41,6 +41,29 @@
   function dateStr(t) { if (!t) return ''; var d = new Date(t); return (d.getMonth() + 1) + '월 ' + d.getDate() + '일'; }
   function byAt(obj) { return Object.keys(obj || {}).sort(function (a, b) { return (obj[a].at || 0) - (obj[b].at || 0); }); }
   function chunk(arr, n) { var out = []; for (var i = 0; i < arr.length; i += n) out.push(arr.slice(i, i + n)); return out; }
+
+  /* ── 📸 표지 사진: 3D 광장을 화면 밖에서 한 번 그려 찍는다 (TV와 같은 장면). 안 되면 2D 그림으로 ── */
+  function shot3D(items, roster, deliv) {
+    var vq = (document.querySelector('script[src*="giftpdf.js"]') || {}).src || '';
+    vq = (vq.split('?')[1] || '');
+    var url = new URL('js/plaza3d.js' + (vq ? '?' + vq : ''), location.href).href;
+    return import(url).then(function (m) {
+      if (!m.webglOK()) throw new Error('NO_WEBGL');
+      var box = document.createElement('div');
+      box.style.cssText = 'position:fixed;left:-20000px;top:0;width:1600px;height:900px;pointer-events:none';
+      document.body.appendChild(box);
+      var vis = {}; Object.keys(items || {}).forEach(function (id) { if (!items[id].hid) vis[id] = items[id]; });
+      var P = m.createPlaza(box, { names: false, autoSway: false, maxDpr: 1 });
+      try { P.setVillages(roster || {}, null, deliv || {}); P.setItems(vis, { animate: false }); } catch (err) { console.warn(err); }
+      // 학생 그림(텍스처)이 다 불러와질 때까지 조금 기다렸다가 찍는다
+      return new Promise(function (res) { setTimeout(res, 1800); }).then(function () {
+        var img = P.snapshot(0.9);
+        P.dispose(); box.remove();
+        if (!img || img.length < 5000) throw new Error('EMPTY');
+        return img;
+      }, function (err) { P.dispose(); box.remove(); throw err; });
+    });
+  }
 
   /* ── 광장 트리 그림 (캔버스로 직접): 하늘·눈밭·트리 + 오너먼트·선물·스티커·카드(자동 자리) ── */
   function drawBoard(items) {
@@ -138,7 +161,7 @@
     var inIds = byAt(inbox), sentIds = byAt(sent);
     var year = new Date().getFullYear();
 
-    return Promise.all(LIBS.map(loadScript)).then(function () { return document.fonts && document.fonts.ready; }).then(function () { return drawBoard(items); }).then(function (boardImg) {
+    return Promise.all(LIBS.map(loadScript)).then(function () { return document.fonts && document.fonts.ready; }).then(function () { return shot3D(items, o.roster, o.deliv).catch(function (err) { console.warn('3D 표지 대신 2D', err); return drawBoard(items); }); }).then(function (boardImg) {
       // 1. 표지
       pages.push(page(
         '<div style="text-align:center;margin-top:30px"><div style="font-size:58px">🎄🎁⛄</div>' +
