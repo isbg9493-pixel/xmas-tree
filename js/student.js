@@ -63,13 +63,16 @@ function openClass(c) {
 
 function stopAll() { S.offs.forEach(function (f) { try { f(); } catch (e) {} }); S.offs = []; stopLetters(); }
 function stopLetters() { S.letOffs.forEach(function (f) { try { f(); } catch (e) {} }); S.letOffs = []; S.inbox = {}; S.sent = {}; }
-function refresh() { if (S.me) { renderHead(); renderActions(); renderLetters(); } else if ($('names')) renderNameList(); }
+function refresh() {
+  if (S.me) { renderHead(); renderActions(); renderLetters(); }
+  else if ($('names')) { renderNameList(); if ($('cname') && S.meta) $('cname').textContent = S.meta.name; }   // 학급 이름이 늦게 도착해도 채운다
+}
 
 /* ───────── 2. 이름 고르기 + 비밀번호 ───────── */
 function showNames(msg) {
   app().innerHTML =
     '<section class="gate card fadein wide">' +
-    '<h2>' + esc(S.meta ? S.meta.name : '') + '</h2><p class="muted">내 이름을 눌러 주세요.</p>' +
+    '<h2 id="cname">' + esc(S.meta ? S.meta.name : '') + '</h2><p class="muted">내 이름을 눌러 주세요.</p>' +
     (msg ? '<p class="err">' + esc(msg) + '</p>' : '') +
     '<div class="names" id="names"></div>' +
     '<button class="btn ghost sm" id="other">다른 학급 코드</button></section>';
