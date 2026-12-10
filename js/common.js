@@ -75,9 +75,9 @@ function buildThreads(inbox, sent) {
   var all = {};
   Object.keys(inbox || {}).forEach(function (id) { var L = inbox[id]; all[id] = { id: id, mine: false, no: L.from, name: L.fn, txt: L.txt, at: L.at || 0, rid: L.rid || (id.charAt(0) === 'r' && L.from === TEACHER_NO ? id.slice(1) : ''), read: !!L.read }; });
   Object.keys(sent || {}).forEach(function (id) { var L = sent[id]; if (all[id]) return; all[id] = { id: id, mine: true, no: L.to, name: L.tn, txt: L.txt, at: L.at || 0, rid: L.rid || '' }; });
-  function root(m) { var seen = {}; while (m.rid && all[m.rid] && !seen[m.id]) { seen[m.id] = 1; m = all[m.rid]; } return m.rid && !all[m.rid] ? m.rid : m.id; }
+  // 대화는 '상대' 한 명당 하나로 묶는다 — 예전 편지처럼 rid가 없어도 편지와 답장이 같은 대화에 붙어 있게
   var th = {};
-  Object.keys(all).forEach(function (id) { var m = all[id], r = root(m); (th[r] = th[r] || { root: r, other: m.no, name: m.name, msgs: [] }).msgs.push(m); });
+  Object.keys(all).forEach(function (id) { var m = all[id], r = 'with' + m.no; (th[r] = th[r] || { root: r, other: m.no, name: m.name, msgs: [] }).msgs.push(m); });
   return Object.keys(th).map(function (k) { var t = th[k]; t.msgs.sort(function (a, b) { return a.at - b.at; }); t.first = t.msgs[0].at; t.last = t.msgs[t.msgs.length - 1]; return t; })
     .sort(function (a, b) { return a.first - b.first; });
 }

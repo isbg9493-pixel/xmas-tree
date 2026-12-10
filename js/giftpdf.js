@@ -221,8 +221,21 @@
         var who = t.other === '00' ? '🎓 선생님' : t.name;
         var title = '<div style="padding:6px 0 10px"><div style="padding:6px 14px;background:#f1f7f3;border-radius:10px;font-size:16px;font-weight:800;color:#1f5c3d">💬 ' + e(o.teacher ? t.name : who) + (o.teacher ? '의 편지와 선생님 답장' : '와(과) 주고받은 편지') + '</div></div>';
         // 대화 제목이 쪽 맨 아래에 혼자 남지 않게: 제목 + 첫 편지 높이를 같이 본다
-        add(title, hOf(bubble(t.msgs[0], pieces(t.msgs[0])[0])));
-        t.msgs.forEach(function (m) { pieces(m).forEach(function (txt, k) { add(bubble(m, txt, k > 0)); }); });
+        // 받은 편지 + 바로 이어진 답장은 한 덩어리(세트) → 같은 쪽에 함께. 세트가 한 쪽보다 길 때만 나눈다
+        var units = [], i = 0;
+        while (i < t.msgs.length) {
+          var u = [t.msgs[i]];
+          if (i + 1 < t.msgs.length && t.msgs[i + 1].mine !== t.msgs[i].mine) u.push(t.msgs[i + 1]);
+          units.push(u); i += u.length;
+        }
+        units.forEach(function (u, ui) {
+          var parts = [];
+          u.forEach(function (m) { pieces(m).forEach(function (txt, k) { parts.push(bubble(m, txt, k > 0)); }); });
+          var whole = parts.join('');
+          var block = (ui === 0 ? title : '') + whole;   // 대화 제목은 첫 세트와 함께
+          if (hOf(block) <= AREA - hOf(headHTML())) add(block);
+          else { if (ui === 0) add(title, hOf(parts[0])); parts.forEach(function (h) { add(h); }); }
+        });
         if (cur) { cur += '<div style="height:10px"></div>'; used += 10; }
       });
       flush();

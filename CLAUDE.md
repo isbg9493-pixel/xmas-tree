@@ -79,7 +79,7 @@ classes/{코드}/mailbox/{받는번호}/{id} {at}  봉투 표시 — 누구나 �
 - 🎄🎁⭐ **자동 배치**(오너먼트·선물·스티커): 학생은 자리를 고르지 않음(저장 x,y는 `AUTO_XY` 기본값, `f`는 안 씀). 카드만 자리 고름. 선물은 트리 둘레 바닥 세 줄(`giftCandidates3D`/`giftSlots2D`), 스티커는 트리 둘레 하늘(`stkCandidates3D`/`stkSlots2D`). 오너먼트: 올린 순서(`at`)대로 '이미 걸린 것과 가장 먼 후보점'을 고름(`farthestPick`) — 2D 판은 `ornSlots2D`(트리 삼각형 안 후보점, `layoutBoard`), 3D는 `ornCandidates3D`(원뿔 겉면 0.42 간격) in `items.set`. 많으면 크기 자동 축소(`fit`). TV 카메라는 80초에 한 바퀴, 새 작품 쪽으로 7초 돌아감. 학생은 올린 뒤 `showOnTree(id)`로 그 작품 쪽에 섬.
 - 💌 카드 겹침 방지: 2D 판은 `layoutCards`(트리 양옆 4열×7칸, 누른 자리와 가까운 빈칸), 3D 학생 마을은 트리 둘레 r 10.5 '카드 정원'에 고르게 세움, TV 3D는 카드 스프라이트를 숨기고(`cards:false`) 화면 양옆 HTML 카드 벽(`renderCardWall`).
 - 🏡 집 안 거실 트리에 그 집 주인의 오너먼트도 걸림(봉투 줄 사이, 최대 14개) — 광장과 집 둘 다 보임.
-- 💬 편지 대화: 편지에 `rid`(답장한 편지 id)를 달아 `buildThreads(inbox, sent)`로 '편지 → 답장 → …' 대화로 묶음. 학생 편지 창·교사 우편함·PDF 모두 상대 왼쪽 / 나 오른쪽 말풍선, 맨 아래 댓글처럼 답장 달기(`sendLetter(to, txt, rid)`). 선생님 답장 r{id}는 rid 없어도 id로 이어짐.
+- 💬 편지 대화: `buildThreads(inbox, sent)`는 **상대 한 명당 대화 하나**(rid 없는 예전 편지도 붙음), 시간순. `rid`는 '↩ 답장' 표시용. PDF는 '받은 편지 + 바로 이어진 답장'을 한 세트로 같은 쪽에(세트가 한 쪽보다 길 때만 나눔). 학생 편지 창·교사 우편함·PDF 모두 상대 왼쪽 / 나 오른쪽 말풍선, 맨 아래 댓글처럼 답장 달기(`sendLetter(to, txt, rid)`). 선생님 답장 r{id}는 rid 없어도 id로 이어짐.
 - ⌨️ 3D 키보드는 `e.code`로 읽는다(한글 입력 상태에서 e.key가 'ㅈ'이 되는 문제). W/↑ 앞, S/↓ 뒤, A·D 옆걸음, ←/→·Q/E 돌기, Shift 달리기, 입력칸에 쓰는 중엔 무시.
 - 3D 글자(이름표·카드·마을 간판)는 캔버스로 그린 그림. 흰색이 블룸에 번지지 않게 SpriteMaterial color를 0xe6e6e6으로 살짝 낮춰 둔다.
 
