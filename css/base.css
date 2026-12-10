@@ -74,3 +74,20 @@ textarea{resize:vertical;line-height:1.6}
 .swing .it-orn:nth-child(3n){animation-duration:5s;animation-delay:-1s}
 .swing .it-orn:nth-child(3n+1){animation-duration:4.6s;animation-delay:-2.2s}
 @keyframes sway{0%,100%{transform:translate(-50%,-6%) rotate(-3deg)}50%{transform:translate(-50%,-6%) rotate(3deg)}}
+/* ────────────── 🏡 마을 (학생 내 마을·마을 구경, TV 마을 지도 공통) ────────────── */
+.village{position:relative;width:100%;aspect-ratio:4/3;border-radius:18px;overflow:hidden;container-type:inline-size;box-shadow:0 6px 20px rgba(23,64,47,.18)}
+.vsky{position:absolute;inset:0;background:linear-gradient(180deg,#1b3a63 0%,#3d6f97 70%,#7fa6c4 100%)}
+.vsky::after{content:"";position:absolute;inset:0;background-image:radial-gradient(circle,rgba(255,255,255,.85) 0 1px,transparent 1.6px);background-size:8cqw 8cqw;opacity:.6}
+.vground{position:absolute;left:-5%;right:-5%;bottom:-8%;height:26%;background:var(--snow);border-radius:50% 50% 0 0/40% 40% 0 0}
+.vhouse{position:absolute;left:3%;bottom:10%;width:26%}
+.vhouse .house{width:100%;height:auto;display:block;filter:drop-shadow(0 .6cqw .8cqw rgba(0,0,0,.25))}
+.vtree{position:absolute;left:50%;top:6%;height:86%;transform:translateX(-50%);pointer-events:none}
+.vsign{position:absolute;right:3%;bottom:4%;background:#fff;border:.4cqw solid #8a5a3a;border-radius:1.2cqw;padding:.6cqw 1.6cqw;font-weight:900;font-size:3.2cqw;color:var(--green);z-index:3}
+.venv{position:absolute;transform:translate(-50%,-10%);background:transparent;padding:0;font-size:5.4cqw;line-height:1;filter:drop-shadow(0 .4cqw .5cqw rgba(0,0,0,.35));z-index:4;border-radius:0}
+.venv .str{position:absolute;left:50%;top:-2.2cqw;width:.25cqw;height:2.4cqw;background:var(--gold2)}
+.venv.sealed{filter:drop-shadow(0 .4cqw .5cqw rgba(0,0,0,.35)) saturate(.7)}
+.venv.new{animation:envglow 1.4s ease-in-out infinite}
+@keyframes envglow{0%,100%{filter:drop-shadow(0 0 .4cqw rgba(255,240,150,.6))}50%{filter:drop-shadow(0 0 2.2cqw rgba(255,240,150,1))}}
+.vgift{position:absolute;transform:translate(-50%,-100%);width:12cqw;background:transparent;padding:0;z-index:5;border-radius:0}
+.vgift img{width:100%;height:auto;display:block;filter:drop-shadow(0 .4cqw .5cqw rgba(0,0,0,.3))}
+.vmore{position:absolute;transform:translate(-50%,-50%);background:#fff;color:var(--red);font-weight:800;font-size:2.6cqw;padding:.4cqw 1.2cqw;border-radius:99px;z-index:6}

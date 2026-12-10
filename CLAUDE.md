@@ -1,18 +1,19 @@
 # CLAUDE.md — 우리 반 크리스마스트리 (Firebase + GitHub Pages)
 
 학생이 **키노트로 그린** 오너먼트·받고 싶은 선물을 PNG로 올리면 교실 TV의 큰 트리에 **실시간으로 걸리는** 웹앱.
-카드·배경 스티커도 붙이고, 친구끼리 **받는 사람만 읽을 수 있는 편지**를 주고받는다.
+카드(학급 전체에게)·배경 스티커도 붙이고, 친구끼리 **받는 사람만 읽을 수 있는 편지**를 주고받는다.
+**크리스마스 마을 컨셉**: 가운데 광장에 큰 트리, 둘레에 학생마다 작은 마을(집 + 미니 트리). 받은 편지는 내 마을 미니 트리에 봉투로 걸리고(열기는 주인만), 친구가 보낸 선물은 트리 아래에 놓인다.
 2026-12 한려초 5학년 1반 '12월 크리스마스 한 달 프로젝트'용으로 만듦. (그리기는 키노트, 걸기는 웹앱 — "섞어 쓰는 버전")
 
 ## 1. 한눈에 보기
 
 | 파일 | 하는 일 |
 |---|---|
-| `index.html` + `js/student.js` + `css/student.css` | 학생(아이패드). 학급 코드 → 이름 → 비밀번호(처음엔 스스로 정함) → [🎄 트리 꾸미기] / [✉️ 편지함] |
-| `tree.html` + `js/tree.js` + `css/tree.css` | 교실 TV 트리 (`?c=학급코드`). 새 작품이 떨어지며 걸림·반짝·종소리·배너, 눈 내림, 이름표/QR/전체 화면 |
+| `index.html` + `js/student.js` + `css/student.css` | 학생(아이패드). 학급 코드 → 이름 → 비밀번호(처음엔 스스로 정함) → [🎄 광장] / [🏡 내 마을] / [🗺 마을 구경] |
+| `tree.html` + `js/tree.js` + `css/tree.css` | 교실 TV (`?c=학급코드`). 광장 트리: 새 작품이 떨어지며 걸림·반짝·종소리·배너, 눈 / 🗺 마을 지도: 트리 둘레에 집들, 💌·🎁 수, 배달·편지 도착 배너 |
 | `teacher.html` + `js/teacher.js` + `css/teacher.css` | 교사. 비밀번호 → 학급 만들기 → 명단·학생 비밀번호 초기화 / 작품 관리 / 편지 신고 / 설정·주소 |
 | `setup.html` + `js/setup.js` + `css/setup.css` | 다른 학교 선생님용 Firebase 연결 안내 (골든벨과 같은 흐름) |
-| `js/common.js` | 공통: fbReady·toast·store·esc, **트리 판 좌표(BOARD/TREE)**, 종류(KINDS)·스티커·카드 색, `zoneOK`, `itemHTML`, `boardSkeleton`, **그림 손질 `prepImage`**, 효과음 |
+| `js/common.js` | 공통: fbReady·toast·store·esc, **트리 판 좌표(BOARD/TREE)**, 종류(KINDS)·스티커·카드 색, `zoneOK`, `itemHTML`, `boardSkeleton`, **그림 손질 `prepImage`**, 효과음, **마을 `villageHTML`·`houseSVG`·봉투/선물 자리(ENV_SLOTS/GIFT_SLOTS)**, **고운 말 점검 `badWord`** |
 | `js/fb.js` | Firebase 연결(모듈). 다른 파일은 SDK 대신 `window.FB`만 쓴다 (골든벨 fb.js와 같음, 저장 키만 `xt_fb`) |
 | `js/config.js` | `DEFAULT_FB` 연결 코드 (비밀 아님) |
 | `img/tree.png` | 큰 트리 그림 (800×1000, 투명 배경, 직접 그림) |
@@ -28,6 +29,9 @@
 학생: 키노트에서 그림 → 내보내기 → 이미지 → PNG → 사진에 저장
       → index.html: 코드 → 이름 → 비밀번호(처음: 4자리 두 번 넣어 정함 / 다음부터: 넣기) → [오너먼트/선물/카드/스티커] → 그림 고르기(흰 배경 자동 제거)
       → 미니 트리에서 자리 탭 → '트리에 걸기' → TV에 실시간 반영
+      → 선물은 (올릴 때 또는 '내가 올린 것'에서) 친구 마을로도 배달 — 광장 트리에선 안 사라짐, 선물 하나당 3명까지(GIFT_SEND_MAX)
+      → 🏡 내 마을: 받은 편지 봉투(눌러서 읽기, 나만)·받은 선물 / 🗺 마을 구경: 친구 마을 → 편지 쓰기·선물 보내기
+      카드 = 학급 전체에게 하는 말(광장, 모두 봄) / 편지 = 한 친구에게(받는 사람만). 편지는 예절 안내 + badWord 점검 + '다시 읽었어요' 체크 후 보냄
 설정 상태(meta): open(제출 열림) · letters(편지 보내기) · locked(감상 모드: 모든 제출 멈춤) · lim(종류별 개수)
 ```
 - 자리 규칙(`zoneOK`): 오너먼트=트리 가지 위(삼각형 안), 선물=트리 아래 눈밭(y ≥ 0.82), 카드·스티커=어디든(가장자리 제외).
@@ -49,6 +53,8 @@ classes/{코드}/items/{id}           {no,n,uid,t:orn|gift|card|stk,x,y,at, img|
 classes/{코드}/letters/{받는번호}/{id}  {from,fn,txt,at,read?}  🔒 받는 학생(claim)만 읽기. 교사도 못 읽음
 classes/{코드}/sent/{보낸번호}/{id}     {to,tn,txt,at}  보낸 학생만
 classes/{코드}/reports/{id}         학생이 '선생님께 알리기'한 편지 사본 — 교사만 읽기
+classes/{코드}/deliv/{받는번호}/{id}   {from,fn,gid,img,at}  친구 마을로 배달된 선물(그림 사본) — 누구나 읽기. 보낸 학생이 자기 선물(gid가 자기 gift)일 때만 새로 쓰기, 교사는 지우기
+classes/{코드}/mailbox/{받는번호}/{id} {at}  봉투 표시 — 누구나 읽기(내용·보낸 사람 없음). 같은 id의 letters가 있어야 생성, 받는 학생은 지우기 가능
 ```
 - ⚠️ RTDB 읽기 규칙은 아래로 상속된다 → `classes/{코드}`에 `.read`를 주면 편지까지 열린다. **절대 classes/$c 단계에 .read를 두지 않는다.** 필요한 하위 경로마다 따로 준다.
 - 교사는 `classes/$c` 쓰기 권한이 있어(학급 지우기·관리) 편지를 지울 수는 있지만 읽을 수는 없다.
@@ -59,11 +65,12 @@ classes/{코드}/reports/{id}         학생이 '선생님께 알리기'한 편�
 - 새 Firebase 경로를 만들면 `database.rules.json`도 함께. 규칙은 setup.html이 그대로 복사해 준다.
 - Firebase SDK가 거부하는 것: 빈 경로 `''`(fb.js가 최상위로 처리), 한 update 안 겹치는 경로, `undefined`, 키의 `. # $ [ ] /`.
 - 편지·학생 비밀번호를 TV나 교사 화면에 보이게 하는 기능을 넣지 않는다(학생에게 "선생님도 못 읽어요/못 봐요"라고 안내함). keys에 .read를 주지 않는다.
+- 편지 보내기 순서: letters+sent(한 번의 update) → mailbox(봉투 표시, 규칙이 letters 존재 확인). 봉투에 보낸 사람·내용을 넣지 않는다.
 - 학생 비밀번호 저장 순서: try → keys(처음만) → claim. 규칙의 root는 쓰기 전 값이라 한 번의 update로 묶으면 claim이 거절된다 → 꼭 차례로.
 
 ### 검증 (푸시 전)
 1. `node --check js/*.js` + 규칙 JSON 파싱
-2. `cd tools && python3 e2e.py` — 가짜 Firebase(`tools/fakefb.js`)로 교사1·학생2·TV1을 한 화면(iframe)에 띄워 전체 흐름 시험 (Playwright). 비밀번호 정하기(다름·쉬운 번호 거절), 다른 기기 틀린 비밀번호 거절, **교사 keys 읽기 거절**, 올리기 4종, 편지 보내기·읽기·신고, **다른 학생이 남의 편지함 읽기 → 거절**, ERRORS: [] 확인
+2. `cd tools && python3 e2e.py` — 가짜 Firebase(`tools/fakefb.js`)로 교사1·학생2·TV1을 한 화면(iframe)에 띄워 전체 흐름 시험 (Playwright). 비밀번호 정하기(다름·쉬운 번호 거절), 다른 기기 틀린 비밀번호 거절, **교사 keys 읽기 거절**, 올리기 4종(선물은 친구 마을로 배달), 편지(나쁜 말·다시 읽기 체크 거절 → 보내기 → 받는 학생 마을 봉투 → 읽기·신고), 친구 마을 구경 시 봉투 봉인, **다른 학생이 남의 편지함 읽기 → 거절**, ERRORS: [] 확인
 
 ## 5. 엣지케이스 (처리됨)
 - 처음 정할 때: 두 번 넣은 번호가 다르면·0000/1234 같은 쉬운 번호면 거절 / 그사이 다른 기기가 먼저 정했으면 '비밀번호 넣기'로 바뀜

@@ -5,10 +5,12 @@
  *  - 그 뒤 새로 들어온 작품은 위에서 내려와 흔들리며 걸린다 + 반짝 + 종소리 + "○○의 오너먼트가 걸렸어요!"
  *  - 카드를 누르면 크게 보기, 눈 내리기, 이름표 켜기/끄기, 학생 입장 QR, 전체 화면
  *  - 숨긴 작품(hid)은 그리지 않는다. 편지는 TV에 절대 나오지 않는다(읽을 권한도 없음).
+ *  - 🗺 마을 지도: 가운데 광장 트리 둘레에 학생 마을(집)이 빙 둘러 있다. 집마다 💌 봉투 수 · 🎁 받은 선물 수
+ *    선물이 배달되거나 편지가 도착하면 배너 + (지도에서) 그 집이 통통 튄다. 편지 내용·보낸 사람은 나오지 않는다.
  */
 'use strict';
 
-var V = { c: '', meta: null, items: {}, shown: {}, first: true, names: store('xt_tv_names') !== false, queue: [], busy: false };
+var V = { c: '', meta: null, items: {}, shown: {}, first: true, roster: {}, deliv: {}, mailbox: {}, seenD: null, seenM: null, view: 'plaza', names: store('xt_tv_names') !== false, queue: [], busy: false };
 
 fbReady.then(start, fbFail);
 
@@ -26,6 +28,15 @@ function start() {
     $('lock').classList.toggle('hidden', !m.locked);
   });
   FB.on('classes/' + c + '/items', function (it) { V.items = it || {}; sync(); });
+  FB.on('classes/' + c + '/roster', function (r) { V.roster = r || {}; renderMap(); });
+  FB.on('classes/' + c + '/deliv', function (d) { V.deliv = d || {}; newsDeliv(); renderMap(); });
+  FB.on('classes/' + c + '/mailbox', function (m) { V.mailbox = m || {}; newsMail(); renderMap(); });
+  $('bMap').onclick = function () {
+    V.view = V.view === 'plaza' ? 'map' : 'plaza';
+    $('board').classList.toggle('hidden', V.view !== 'plaza'); $('map').classList.toggle('hidden', V.view !== 'map');
+    $('bMap').textContent = V.view === 'plaza' ? '🗺 마을 지도' : '🎄 광장 트리';
+    renderMap();
+  };
   var url = pageURL('index.html', { c: c });
   $('qrUrl').textContent = '학급 코드 ' + c;
   try { new QRCode($('qr'), { text: url, width: 150, height: 150, correctLevel: QRCode.CorrectLevel.M }); } catch (e) {}
@@ -131,4 +142,47 @@ function snow() {
     });
     requestAnimationFrame(tick);
   })();
+}
+
+/* ── 🗺 마을 지도: 광장 트리 둘레에 집을 타원으로 배치 ── */
+function cnt(obj) { return Object.keys(obj || {}).length; }
+function renderMap(bounce) {
+  var m = $('map'); if (!m || V.view !== 'map') return;
+  var nos = Object.keys(V.roster).sort(), n = nos.length || 1;
+  var html = '<div class="sky"></div><div class="ground"></div>' +
+    '<div class="plaza"><img src="img/tree.png" alt="광장 트리"><b>🎄 광장</b></div>';
+  html += nos.map(function (no, i) {
+    var a = -Math.PI / 2 + (i + 0.5) * 2 * Math.PI / n;
+    var x = 50 + Math.cos(a) * 41, y = 50 + Math.sin(a) * 37;
+    return '<div class="mh' + (bounce === no ? ' bounce' : '') + '" data-no="' + no + '" style="left:' + x + '%;top:' + y + '%">' + houseSVG(no) +
+      '<b>' + esc(V.roster[no].n) + '</b><small>💌 ' + cnt(V.mailbox[no]) + ' · 🎁 ' + cnt(V.deliv[no]) + '</small></div>';
+  }).join('');
+  m.innerHTML = html;
+}
+/** 새로 생긴 배달·편지만 골라 소식 띄우기 (처음 불러올 때는 조용히) */
+function flat(obj) { var out = {}; Object.keys(obj || {}).forEach(function (to) { Object.keys(obj[to] || {}).forEach(function (id) { out[to + '/' + id] = obj[to][id]; }); }); return out; }
+function newsDeliv() {
+  var f = flat(V.deliv);
+  if (V.seenD) Object.keys(f).forEach(function (k) {
+    if (V.seenD[k]) return;
+    var to = k.split('/')[0], d = f[k];
+    say('🎁 <b>' + esc(d.fn) + '</b> → <b>' + esc(V.roster[to] ? V.roster[to].n : '') + '</b> 마을로 선물 배달!');
+    if (V.view === 'map') renderMap(to);
+  });
+  V.seenD = f;
+}
+function newsMail() {
+  var f = flat(V.mailbox);
+  if (V.seenM) Object.keys(f).forEach(function (k) {
+    if (V.seenM[k]) return;
+    var to = k.split('/')[0];
+    say('💌 <b>' + esc(V.roster[to] ? V.roster[to].n : '') + '</b> 마을 트리에 편지가 도착했어요!');
+    if (V.view === 'map') renderMap(to);
+  });
+  V.seenM = f;
+}
+function say(html) {
+  var b = $('banner'); b.innerHTML = html;
+  b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
+  SFX.soft();
 }

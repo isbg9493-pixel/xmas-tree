@@ -37,3 +37,13 @@ body.tv{background:#0b1a2e;color:#fff;height:100vh;overflow:hidden;display:flex;
 .bigcard p{font-size:40px;line-height:1.5;margin:0 0 20px;word-break:keep-all}
 .bigcard b{display:block;text-align:right;font-size:28px;color:var(--red2)}
 .modal{align-items:center}
+/* 🗺 마을 지도 */
+.vmapb .plaza{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:22cqw;text-align:center;z-index:2}
+.vmapb .plaza img{width:100%;height:auto;display:block;filter:drop-shadow(0 0 2cqw rgba(255,230,140,.45))}
+.vmapb .plaza b{display:inline-block;margin-top:-1cqw;background:var(--red);color:#fff;font-size:1.6cqw;padding:.3cqw 1.2cqw;border-radius:99px}
+.mh{position:absolute;transform:translate(-50%,-50%);width:7.2cqw;text-align:center;z-index:3}
+.mh .house{width:100%;height:auto;display:block;filter:drop-shadow(0 .3cqw .5cqw rgba(0,0,0,.35))}
+.mh b{display:block;font-size:1.1cqw;color:#fff;text-shadow:0 .1cqw .3cqw #000;white-space:nowrap}
+.mh small{display:inline-block;font-size:.9cqw;background:rgba(255,255,255,.9);color:var(--ink);border-radius:99px;padding:.05cqw .6cqw;white-space:nowrap}
+.mh.bounce{animation:hb 1.2s ease 2}
+@keyframes hb{0%,100%{transform:translate(-50%,-50%)}30%{transform:translate(-50%,-80%) scale(1.15)}60%{transform:translate(-50%,-50%) scale(.95)}}

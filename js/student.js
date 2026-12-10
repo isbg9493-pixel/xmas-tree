@@ -2,8 +2,10 @@
  * 학생 화면 (index.html) — 아이패드
  *
  * 흐름: 학급 코드 → 내 이름 고르기 → 비밀번호(처음엔 스스로 정함) → 홈
- *   홈 [🎄 트리 꾸미기] 키노트에서 저장한 PNG 올리기 / 카드 / 스티커 → 미니 트리에서 자리 누르기 → 제출
- *   홈 [✉️ 편지함]     친구에게 편지 보내기 · 받은 편지 읽기(나만 볼 수 있음) · 신고
+ *   [🎄 광장]     가운데 큰 트리. 키노트 PNG(오너먼트·선물) / 카드(학급 전체에게) / 스티커 → 자리 누르기 → 걸기
+ *                 선물은 광장 트리에 걸고, 친구 마을로도 배달할 수 있다(배달해도 광장에서 사라지지 않음)
+ *   [🏡 내 마을]  내 집 + 미니 트리. 받은 편지는 봉투로 걸리고(열기는 나만), 받은 선물은 트리 아래에 놓인다
+ *   [🗺 마을 구경] 친구 마을 둘러보기 → 그 친구에게 편지 쓰기 / 선물 보내기 (친구 마을의 봉투는 봉인돼 보임)
  *
  * 이 기기에 기억하는 것: xt_c(학급 코드), xt_me_{코드}(내 번호)
  * 비밀번호는 학생이 처음 들어올 때 스스로 정한다. 맞아야만 그 이름을 '내 것(claim)'으로 잡을 수 있고,
@@ -12,8 +14,8 @@
 'use strict';
 
 var S = {
-  c: '', meta: null, roster: {}, claim: {}, items: {}, inbox: {}, sent: {},
-  me: '', tab: 'tree', offs: [], letOffs: []
+  c: '', meta: null, roster: {}, claim: {}, items: {}, inbox: {}, sent: {}, deliv: {}, mailbox: {},
+  me: '', tab: 'plaza', visit: '', offs: [], letOffs: []
 };
 var app = function () { return $('app'); };
 
@@ -54,6 +56,9 @@ function openClass(c) {
       refresh();
     }));
     S.offs.push(FB.on('classes/' + c + '/items', function (it) { S.items = it || {}; if (S.me) { renderBoard(); renderMine(); renderActions(); } }));
+    // 마을: 배달된 선물(누구나 봄)과 봉투 표시(내용 없음, 누구나 봄)
+    S.offs.push(FB.on('classes/' + c + '/deliv', function (d) { S.deliv = d || {}; if (S.me) { renderVillages(); renderMine(); } }));
+    S.offs.push(FB.on('classes/' + c + '/mailbox', function (m) { S.mailbox = m || {}; if (S.me) renderVillages(); }));
     var saved = store('xt_me_' + c);
     FB.get('classes/' + c + '/claim').then(function (cl) {
       if (saved && cl && cl[saved] === FB.uid) { S.me = saved; enterHome(); } else showNames();
@@ -64,7 +69,7 @@ function openClass(c) {
 function stopAll() { S.offs.forEach(function (f) { try { f(); } catch (e) {} }); S.offs = []; stopLetters(); }
 function stopLetters() { S.letOffs.forEach(function (f) { try { f(); } catch (e) {} }); S.letOffs = []; S.inbox = {}; S.sent = {}; }
 function refresh() {
-  if (S.me) { renderHead(); renderActions(); renderLetters(); }
+  if (S.me) { renderHead(); renderActions(); renderVillages(); }
   else if ($('names')) { renderNameList(); if ($('cname') && S.meta) $('cname').textContent = S.meta.name; }   // 학급 이름이 늦게 도착해도 채운다
 }
 
@@ -143,24 +148,31 @@ function askKey(no, forceMode) {
 function enterHome() {
   app().innerHTML =
     '<header class="top"><div class="who" id="who"></div><nav class="tabs">' +
-    '<button data-tab="tree" class="on">🎄 트리 꾸미기</button>' +
-    '<button data-tab="mail">✉️ 편지함 <span class="badge hidden" id="unread"></span></button></nav></header>' +
-    '<main id="pTree" class="pane">' +
+    '<button data-tab="plaza" class="on">🎄 광장</button>' +
+    '<button data-tab="home">🏡 내 마을 <span class="badge hidden" id="unread"></span></button>' +
+    '<button data-tab="map">🗺 마을 구경</button></nav></header>' +
+    '<main id="pPlaza" class="pane">' +
     '<div class="state hidden" id="state"></div>' +
     '<div class="board mini" id="board"></div>' +
     '<div class="acts" id="acts"></div>' +
     '<h3 class="sec">내가 올린 것</h3><div class="mine" id="mine"></div>' +
     '</main>' +
-    '<main id="pMail" class="pane hidden"></main>';
-  app().querySelectorAll('.tabs button').forEach(function (b) {
-    b.onclick = function () { S.tab = b.dataset.tab; app().querySelectorAll('.tabs button').forEach(function (x) { x.classList.toggle('on', x === b); }); $('pTree').classList.toggle('hidden', S.tab !== 'tree'); $('pMail').classList.toggle('hidden', S.tab !== 'mail'); renderLetters(); };
-  });
+    '<main id="pHome" class="pane hidden"></main>' +
+    '<main id="pMap" class="pane hidden"></main>';
+  app().querySelectorAll('.tabs button').forEach(function (b) { b.onclick = function () { goTab(b.dataset.tab); }; });
   $('board').innerHTML = boardSkeleton();
   renderHead(); renderBoard(); renderActions(); renderMine();
   // 편지: 받은 편지는 내 이름(claim)이 이 기기일 때만 읽힌다
   stopLetters();
-  S.letOffs.push(FB.on('classes/' + S.c + '/letters/' + S.me, function (v) { S.inbox = v || {}; renderLetters(); }, function () {}));
-  S.letOffs.push(FB.on('classes/' + S.c + '/sent/' + S.me, function (v) { S.sent = v || {}; renderLetters(); }, function () {}));
+  S.letOffs.push(FB.on('classes/' + S.c + '/letters/' + S.me, function (v) { S.inbox = v || {}; renderVillages(); }, function () {}));
+  S.letOffs.push(FB.on('classes/' + S.c + '/sent/' + S.me, function (v) { S.sent = v || {}; renderVillages(); }, function () {}));
+  goTab(S.tab || 'plaza');
+}
+function goTab(t) {
+  S.tab = t; if (t !== 'map') S.visit = '';
+  app().querySelectorAll('.tabs button').forEach(function (x) { x.classList.toggle('on', x.dataset.tab === t); });
+  $('pPlaza').classList.toggle('hidden', t !== 'plaza'); $('pHome').classList.toggle('hidden', t !== 'home'); $('pMap').classList.toggle('hidden', t !== 'map');
+  renderVillages();
 }
 function myName() { return S.roster[S.me] ? S.roster[S.me].n : ''; }
 function isOpen() { return S.meta && S.meta.open === true && S.meta.locked !== true; }
@@ -200,12 +212,16 @@ function renderMine() {
   box.innerHTML = ids.map(function (id) {
     var it = S.items[id], k = KINDS[it.t];
     var thumb = it.img ? '<img src="' + esc(it.img) + '" alt="">' : it.t === 'card' ? '<span class="mc" style="background:' + esc(it.c) + '">💌</span>' : '<span class="mc">' + esc(it.e) + '</span>';
-    return '<div class="mi">' + thumb + '<div><b>' + k.name + '</b>' + (it.hid ? '<small class="err"> 선생님이 숨겼어요</small>' : '') + (it.txt ? '<p>' + esc(it.txt) + '</p>' : '') + '</div>' +
+    var sentTo = it.t === 'gift' ? giftSentTo(id) : [];
+    return '<div class="mi">' + thumb + '<div><b>' + k.name + '</b>' + (it.hid ? '<small class="err"> 선생님이 숨겼어요</small>' : '') + (it.txt ? '<p>' + esc(it.txt) + '</p>' : '') +
+      (sentTo.length ? '<p>🎁 ' + sentTo.map(function (no) { return esc(S.roster[no] ? S.roster[no].n : no); }).join(', ') + ' 마을로 배달했어요</p>' : '') + '</div>' +
+      (it.t === 'gift' && isOpen() && sentTo.length < GIFT_SEND_MAX ? '<button class="btn sm green" data-send="' + esc(id) + '">친구 마을로 보내기</button>' : '') +
       (isOpen() ? '<button class="btn sm ghost" data-del="' + esc(id) + '">빼기</button>' : '') + '</div>';
   }).join('');
+  box.querySelectorAll('[data-send]').forEach(function (b) { b.onclick = function () { sendGift(b.dataset.send, ''); }; });
   box.querySelectorAll('[data-del]').forEach(function (b) {
     b.onclick = function () {
-      if (!confirm('트리에서 뺄까요?')) return;
+      if (!confirm('광장 트리에서 뺄까요?\n(친구 마을로 이미 배달한 선물은 그대로 남아요)')) return;
       FB.remove('classes/' + S.c + '/items/' + b.dataset.del).then(function () { toast('뺐어요.'); }, function () { toast('뺄 수 없어요. 제출이 닫혔을 수 있어요.'); });
     };
   });
@@ -221,11 +237,13 @@ function compose(t) {
     top = '<div class="guide">📱 키노트에서 그린 슬라이드 → <b>…(동작) → 내보내기 → 이미지 → PNG</b> → <b>이미지 저장</b>으로 사진에 저장했다면, 아래에서 그 그림을 골라요.</div>' +
       '<label class="pick btn green big"><input type="file" accept="image/*" id="file" hidden>🖼 내 그림 고르기</label>' +
       '<div class="prev hidden" id="prev"><div class="checker"><img id="pimg" alt="미리보기"></div>' +
-      '<label class="tog"><input type="checkbox" id="rmw" checked> 흰 배경 지우기</label></div>';
+      '<label class="tog"><input type="checkbox" id="rmw" checked> 흰 배경 지우기</label></div>' +
+      (t === 'gift' ? '<label class="lbl">🎁 친구 마을로도 보내기 <small class="muted">(선택 · 광장 트리에도 그대로 걸려요)</small><select id="gto"><option value="">보내지 않기</option>' + friendOptions('') + '</select></label>' : '');
   } else if (t === 'card') {
-    top = '<textarea id="txt" maxlength="60" rows="3" placeholder="트리 옆에 붙일 짧은 카드 (60자까지) — 예: 메리 크리스마스! 모두 고마워 🎄"></textarea>' +
+    top = '<p class="guide">💌 카드는 <b>우리 반 모두에게</b> 하고 싶은 말이에요. 광장 트리에 붙어서 반 친구 모두가 봐요.</p>' +
+      '<textarea id="txt" maxlength="60" rows="3" placeholder="학급 전체에게 하고 싶은 말 (60자까지) — 예: 1년 동안 모두 고마웠어! 메리 크리스마스 🎄"></textarea>' +
       '<div class="row colors" id="colors">' + CARD_COLORS.map(function (c, i) { return '<button class="cc' + (i ? '' : ' on') + '" data-c="' + c + '" style="background:' + c + '" aria-label="카드 색"></button>'; }).join('') + '</div>' +
-      '<p class="hint">💡 카드는 반 친구 모두가 봐요. 한 사람에게만 보낼 말은 ✉️ 편지함에 써요.</p>';
+      '<p class="hint">💡 한 친구에게만 하고 싶은 말은 🏡 내 마을 → 편지 쓰기로 보내요.</p>';
   } else {
     top = '<div class="stks" id="stks">' + STICKERS.map(function (e) { return '<button class="sk" data-e="' + e + '">' + e + '</button>'; }).join('') + '</div>';
   }
@@ -279,6 +297,8 @@ function compose(t) {
 
   $('send').onclick = function () {
     if (myCount(t) >= lim(t)) return err(KINDS[t].name + '은(는) ' + lim(t) + '개까지예요.');
+    if (t === 'card') { var bw = badWord(C.txt); if (bw) return err('"' + bw + '" 같은 말은 친구 기분을 상하게 할 수 있어요. 고운 말로 바꿔 주세요.'); }
+    var gto = (t === 'gift' && $('gto')) ? $('gto').value : '';
     var btn = $('send'); btn.disabled = true; btn.textContent = '거는 중…';
     var id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     var it = { no: S.me, n: myName(), uid: FB.uid, t: t, x: C.x, y: C.y, at: FB.ts() };
@@ -286,7 +306,9 @@ function compose(t) {
     if (t === 'card') { it.txt = C.txt.trim().slice(0, 60); it.c = C.c; }
     if (t === 'stk') it.e = C.e;
     FB.set('classes/' + S.c + '/items/' + id, it).then(function () {
-      closeModal(); toast('트리에 걸었어요! 교실 화면을 보세요 ✨');
+      closeModal();
+      if (gto) return deliver(id, C.img, gto).then(function () { toast('광장 트리에 걸고 ' + S.roster[gto].n + ' 마을로도 배달했어요 🎁'); }, function () { toast('트리에는 걸었는데 배달은 못 했어요. 내가 올린 것에서 다시 보내 주세요.'); });
+      toast('트리에 걸었어요! 교실 화면을 보세요 ✨');
     }).catch(function (e) {
       btn.disabled = false; btn.textContent = '트리에 걸기 🎄';
       err(/permission/i.test(String(e.code || e.message)) ? '올릴 수 없어요. 제출이 닫혔거나 그림이 너무 커요.' : '인터넷이 불안정해요. 다시 눌러 주세요.');
@@ -294,53 +316,162 @@ function compose(t) {
   };
 }
 
-/* ───────── 5. 편지함 (받은 편지는 나만 볼 수 있음) ───────── */
-function renderLetters() {
+/* ───────── 5. 마을: 내 마을 · 마을 구경 · 선물 배달 · 편지 ───────── */
+function friendOptions(sel, exclude) {
+  exclude = exclude || [];
+  return Object.keys(S.roster).sort().filter(function (no) { return no !== S.me && exclude.indexOf(no) < 0; })
+    .map(function (no) { return '<option value="' + no + '"' + (no === sel ? ' selected' : '') + '>' + Number(no) + '. ' + esc(S.roster[no].n) + '</option>'; }).join('');
+}
+/** 이 선물을 이미 배달한 친구 번호들 */
+function giftSentTo(gid) {
+  var out = [];
+  Object.keys(S.deliv).forEach(function (to) { var d = S.deliv[to] || {}; Object.keys(d).forEach(function (id) { if (d[id] && d[id].gid === gid && d[id].from === S.me) out.push(to); }); });
+  return out;
+}
+/** 선물 배달: 친구 마을(deliv/{친구})에 그림 사본을 놓는다. 광장 트리의 선물은 그대로 */
+function deliver(gid, img, to) {
+  var id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  return FB.set('classes/' + S.c + '/deliv/' + to + '/' + id, { from: S.me, fn: myName(), gid: gid, img: img, at: FB.ts() });
+}
+/** 선물 보내기 창: gid가 있으면 그 선물을, 없으면 내 선물 중에서 고른다. to가 있으면 받는 친구 고정 */
+function sendGift(gid, to) {
+  if (!isOpen()) return toast('지금은 보낼 수 없어요.');
+  var mine = sortItems(S.items).filter(function (id) { return S.items[id].no === S.me && S.items[id].t === 'gift'; });
+  if (!mine.length) return toast('먼저 🎄 광장에서 받고 싶은 선물을 그려 걸어 주세요!');
+  if (!gid) gid = mine[0];
+  modal('<h3>🎁 친구 마을로 선물 보내기</h3>' +
+    '<p class="muted small">광장 트리에 건 내 선물을 친구 마을에도 배달해요. 광장 트리에서는 사라지지 않아요. (선물 하나당 ' + GIFT_SEND_MAX + '명까지)</p>' +
+    '<div class="gpick" id="gpick">' + mine.map(function (id) { return '<button class="gp' + (id === gid ? ' on' : '') + '" data-g="' + esc(id) + '"><img src="' + esc(S.items[id].img) + '" alt="내 선물"></button>'; }).join('') + '</div>' +
+    '<label class="lbl">받는 친구<select id="sto"></select></label>' +
+    '<p class="err hidden" id="serr"></p>' +
+    '<div class="row end"><button class="btn ghost" data-close>취소</button><button class="btn red big" id="sgo">배달하기 🎁</button></div>');
+  var fill = function () {
+    var sent = giftSentTo(gid);
+    $('sto').innerHTML = '<option value="">누구에게 보낼까요?</option>' + friendOptions(to, sent);
+    var full = sent.length >= GIFT_SEND_MAX;
+    $('sgo').disabled = full;
+    var e = $('serr'); e.textContent = full ? '이 선물은 벌써 ' + GIFT_SEND_MAX + '명에게 보냈어요. 다른 선물을 골라 주세요.' : ''; e.classList.toggle('hidden', !full);
+  };
+  $('gpick').querySelectorAll('.gp').forEach(function (b) { b.onclick = function () { gid = b.dataset.g; $('gpick').querySelectorAll('.gp').forEach(function (x) { x.classList.toggle('on', x === b); }); fill(); }; });
+  fill();
+  $('sgo').onclick = function () {
+    var toNo = $('sto').value; if (!toNo) return toast('받는 친구를 골라 주세요.');
+    var btn = $('sgo'); btn.disabled = true;
+    deliver(gid, S.items[gid].img, toNo).then(function () { closeModal(); toast(S.roster[toNo].n + ' 마을로 선물을 배달했어요 🎁'); },
+      function () { btn.disabled = false; toast('보내지 못했어요. 제출이 닫혔거나 인터넷이 불안정해요.'); });
+  };
+}
+
+/** 한 학생 마을의 봉투·선물 목록 (owner면 내 편지함 기준, 아니면 봉투 표시만) */
+function villageData(no) {
+  var owner = no === S.me;
+  var envs;
+  if (owner) {
+    envs = Object.keys(S.inbox).sort(function (a, b) { return (S.inbox[a].at || 0) - (S.inbox[b].at || 0); })
+      .map(function (id) { return { id: id, isNew: !S.inbox[id].read }; });
+  } else {
+    var mb = S.mailbox[no] || {};
+    envs = Object.keys(mb).sort(function (a, b) { return (mb[a].at || 0) - (mb[b].at || 0); }).map(function (id) { return { id: id }; });
+  }
+  var dv = S.deliv[no] || {};
+  var gifts = Object.keys(dv).sort(function (a, b) { return (dv[a].at || 0) - (dv[b].at || 0); }).map(function (id) { return { id: id, img: dv[id].img, fn: dv[id].fn }; });
+  return { no: no, name: S.roster[no] ? S.roster[no].n : '', envs: envs, gifts: gifts, owner: owner };
+}
+function renderVillages() {
   var unread = Object.keys(S.inbox).filter(function (id) { return S.inbox[id] && !S.inbox[id].read; }).length;
   var bd = $('unread'); if (bd) { bd.textContent = unread; bd.classList.toggle('hidden', !unread); }
-  var p = $('pMail'); if (!p || S.tab !== 'mail') return;
-  var on = S.meta && S.meta.letters === true;
-  var inIds = Object.keys(S.inbox).sort(function (a, b) { return (S.inbox[b].at || 0) - (S.inbox[a].at || 0); });
+  if (S.tab === 'home') renderHome();
+  if (S.tab === 'map') { if (S.visit) renderVisit(S.visit); else renderMap(); }
+}
+function lettersOn() { return S.meta && S.meta.letters === true; }
+
+/* 🏡 내 마을 */
+function renderHome() {
+  var p = $('pHome'); if (!p) return;
+  var v = villageData(S.me);
   var sentIds = Object.keys(S.sent).sort(function (a, b) { return (S.sent[b].at || 0) - (S.sent[a].at || 0); });
   p.innerHTML =
-    '<div class="mailhead"><div><h2>✉️ ' + esc(myName()) + '의 편지함</h2><p class="muted small">🔒 받은 편지는 나만 볼 수 있어요. 선생님도 열어 볼 수 없어요.</p></div>' +
-    (on ? '<button class="btn red big" id="write">편지 쓰기</button>' : '<p class="state">⏸ 지금은 선생님이 편지 보내기를 닫아 두었어요.</p>') + '</div>' +
-    '<h3 class="sec">받은 편지 ' + inIds.length + '통</h3>' +
-    '<div class="letters">' + (inIds.length ? inIds.map(function (id) {
-      var L = S.inbox[id];
-      return '<button class="env' + (L.read ? '' : ' new') + '" data-in="' + esc(id) + '"><span class="ei">' + (L.read ? '📭' : '💌') + '</span><b>' + esc(L.fn) + '</b><small>' + timeAgo(L.at) + '</small></button>';
-    }).join('') : '<p class="muted">아직 받은 편지가 없어요.</p>') + '</div>' +
+    '<div class="vhead"><div><h2>🏡 ' + esc(myName()) + '네 마을</h2><p class="muted small">💌 받은 편지가 미니 트리에 걸려요. 눌러서 읽어요 — <b>나만</b> 열 수 있어요. 🎁 친구가 보낸 선물은 트리 아래에 놓여요.</p></div>' +
+    '<div class="row">' + (lettersOn() ? '<button class="btn red" id="write">✉️ 편지 쓰기</button>' : '') + '<button class="btn green" id="gsend">🎁 선물 보내기</button></div></div>' +
+    (lettersOn() ? '' : '<p class="state">⏸ 지금은 선생님이 편지 보내기를 닫아 두었어요. 받은 편지는 계속 읽을 수 있어요.</p>') +
+    '<div class="vwrap">' + villageHTML(v) + '</div>' +
+    '<p class="muted small center">받은 편지 ' + v.envs.length + '통 · 받은 선물 ' + v.gifts.length + '개</p>' +
     '<h3 class="sec">보낸 편지 ' + sentIds.length + '통</h3>' +
     '<div class="sentl">' + (sentIds.length ? sentIds.map(function (id) {
       var L = S.sent[id];
       return '<div class="sl"><b>To. ' + esc(L.tn) + '</b><span>' + esc(L.txt) + '</span><small>' + timeAgo(L.at) + '</small></div>';
-    }).join('') : '<p class="muted">아직 보낸 편지가 없어요.</p>') + '</div>';
+    }).join('') : '<p class="muted">아직 보낸 편지가 없어요. 🗺 마을 구경에서 친구 마을에 놀러 가 편지를 써 보세요!</p>') + '</div>';
   if ($('write')) $('write').onclick = function () { writeLetter(''); };
-  p.querySelectorAll('[data-in]').forEach(function (b) { b.onclick = function () { readLetter(b.dataset.in); }; });
+  $('gsend').onclick = function () { sendGift('', ''); };
+  p.querySelectorAll('[data-env]').forEach(function (b) { b.onclick = function () { readLetter(b.dataset.env); }; });
+  p.querySelectorAll('[data-gift]').forEach(function (b) { b.onclick = function () { showGift(S.me, b.dataset.gift); }; });
+}
+function showGift(no, id) {
+  var d = (S.deliv[no] || {})[id]; if (!d) return;
+  modal('<div class="giftview pop"><img src="' + esc(d.img) + '" alt="선물"><p><b>' + esc(d.fn) + '</b>' + (no === S.me ? '이(가) 나에게 보낸 선물이에요 🎁' : '이(가) 보낸 선물') + '</p><small class="muted">' + timeAgo(d.at) + '</small></div>' +
+    '<div class="row end"><button class="btn" data-close>닫기</button></div>');
 }
 
+/* 🗺 마을 구경 */
+function renderMap() {
+  var p = $('pMap'); if (!p) return;
+  var nos = Object.keys(S.roster).sort();
+  p.innerHTML = '<div class="vhead"><div><h2>🗺 크리스마스 마을</h2><p class="muted small">가운데 광장에는 우리 반 큰 트리, 둘레에는 친구들 마을이 있어요. 마을을 눌러 놀러 가 보세요!</p></div></div>' +
+    '<div class="vmap">' + nos.map(function (no) {
+      var v = villageData(no);
+      return '<button class="vcard' + (no === S.me ? ' me' : '') + '" data-v="' + no + '">' + houseSVG(no) + '<b>' + esc(v.name) + (no === S.me ? ' (나)' : '') + '</b><small>💌 ' + v.envs.length + ' · 🎁 ' + v.gifts.length + '</small></button>';
+    }).join('') + '</div>';
+  p.querySelectorAll('[data-v]').forEach(function (b) { b.onclick = function () { if (b.dataset.v === S.me) return goTab('home'); S.visit = b.dataset.v; renderVisit(S.visit); }; });
+}
+function renderVisit(no) {
+  var p = $('pMap'); if (!p) return;
+  if (!S.roster[no]) { S.visit = ''; return renderMap(); }
+  var v = villageData(no);
+  p.innerHTML = '<div class="vhead"><div><button class="btn ghost sm" id="back">← 마을 지도</button><h2>🏡 ' + esc(v.name) + '네 마을에 놀러 왔어요</h2>' +
+    '<p class="muted small">💌 봉투는 ' + esc(v.name) + '만 열 수 있어요. 🎁 선물은 누구나 구경할 수 있어요.</p></div>' +
+    '<div class="row">' + (lettersOn() ? '<button class="btn red" id="vwrite">✉️ ' + esc(v.name) + '에게 편지</button>' : '') + '<button class="btn green" id="vgift">🎁 선물 보내기</button></div></div>' +
+    '<div class="vwrap">' + villageHTML(v) + '</div>' +
+    '<p class="muted small center">편지 ' + v.envs.length + '통 · 선물 ' + v.gifts.length + '개</p>';
+  $('back').onclick = function () { S.visit = ''; renderMap(); };
+  if ($('vwrite')) $('vwrite').onclick = function () { writeLetter(no); };
+  $('vgift').onclick = function () { sendGift('', no); };
+  p.querySelectorAll('[data-env]').forEach(function (b) { b.onclick = function () { toast('🔒 ' + v.name + '만 열어 볼 수 있는 편지예요.'); }; });
+  p.querySelectorAll('[data-gift]').forEach(function (b) { b.onclick = function () { showGift(no, b.dataset.gift); }; });
+}
+
+/* ✉️ 편지 쓰기 — 대화 예절 안내 + 고운 말 점검 + 다시 읽었어요 확인 */
 function writeLetter(to) {
-  if (!(S.meta && S.meta.letters === true)) return toast('지금은 편지를 보낼 수 없어요.');
-  var opts = Object.keys(S.roster).sort().filter(function (no) { return no !== S.me; })
-    .map(function (no) { return '<option value="' + no + '"' + (no === to ? ' selected' : '') + '>' + Number(no) + '. ' + esc(S.roster[no].n) + '</option>'; }).join('');
+  if (!lettersOn()) return toast('지금은 편지를 보낼 수 없어요.');
   modal('<h3>✉️ 편지 쓰기</h3>' +
-    '<label class="lbl">받는 사람<select id="to"><option value="">누구에게 보낼까요?</option>' + opts + '</select></label>' +
-    '<div class="paper"><textarea id="ltxt" maxlength="300" rows="7" placeholder="고마웠던 일, 응원하는 말, 새해에 바라는 점을 적어 보세요."></textarea><div class="from">From. ' + esc(myName()) + '</div></div>' +
+    '<div class="manners"><b>💛 편지 예절</b><ul>' +
+    '<li>받는 친구의 마음을 생각하며 써요.</li>' +
+    '<li>놀리는 말, 비꼬는 말, 외모·별명 이야기는 쓰지 않아요.</li>' +
+    '<li>고마운 일, 응원하는 말, 새해 바람처럼 따뜻한 말을 담아요.</li>' +
+    '<li>내가 받아도 기분 좋은 편지인지 보내기 전에 다시 읽어요.</li></ul></div>' +
+    '<label class="lbl">받는 사람<select id="to"><option value="">누구에게 보낼까요?</option>' + friendOptions(to) + '</select></label>' +
+    '<div class="paper"><textarea id="ltxt" maxlength="300" rows="7" placeholder="예) ○○아, 모둠 활동 때 항상 도와줘서 고마웠어! 새해에도 같이 즐겁게 지내자."></textarea><div class="from">From. ' + esc(myName()) + '</div></div>' +
     '<p class="muted small"><span id="cnt">0</span> / 300자 · 보낸 사람 이름이 함께 가요. 받는 친구만 읽을 수 있어요.</p>' +
+    '<label class="tog chk"><input type="checkbox" id="reread"> 친구 기분을 상하게 하는 말이 없는지 다시 읽었어요.</label>' +
+    '<p class="err hidden" id="lerr"></p>' +
     '<div class="row end"><button class="btn ghost" data-close>취소</button><button class="btn red big" id="lsend">보내기 💌</button></div>');
-  $('ltxt').oninput = function () { $('cnt').textContent = this.value.length; };
+  var lerr = function (m) { var e = $('lerr'); e.textContent = m; e.classList.toggle('hidden', !m); };
+  $('ltxt').oninput = function () { $('cnt').textContent = this.value.length; var bw = badWord(this.value); lerr(bw ? '"' + bw + '" 같은 말은 친구 기분을 상하게 할 수 있어요. 고운 말로 바꿔 볼까요?' : ''); };
   $('lsend').onclick = function () {
     var toNo = $('to').value, txt = $('ltxt').value.trim();
     if (!toNo) return toast('받는 사람을 골라 주세요.');
     if (!txt) return toast('편지 내용을 써 주세요.');
+    var bw = badWord(txt); if (bw) return lerr('"' + bw + '" 같은 말이 있어요. 고운 말로 바꿔 주세요.');
+    if (!$('reread').checked) return lerr('보내기 전에 한 번 더 읽고, 확인 칸에 체크해 주세요.');
     var btn = $('lsend'); btn.disabled = true;
     var id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     var up = {};
     up['letters/' + toNo + '/' + id] = { from: S.me, fn: myName(), txt: txt, at: FB.ts() };
     up['sent/' + S.me + '/' + id] = { to: toNo, tn: S.roster[toNo].n, txt: txt, at: FB.ts() };
-    FB.update('classes/' + S.c, up).then(function () {
-      closeModal(); toast(S.roster[toNo].n + '에게 편지를 보냈어요 💌');
-    }).catch(function () { btn.disabled = false; toast('보내지 못했어요. 편지 보내기가 닫혔거나 인터넷이 불안정해요.'); });
+    FB.update('classes/' + S.c, up)
+      // 봉투 표시는 편지가 저장된 뒤에 (규칙이 '그 편지가 있는지' 확인한다). 내용·보낸 사람은 없다
+      .then(function () { return FB.set('classes/' + S.c + '/mailbox/' + toNo + '/' + id, { at: FB.ts() }).catch(function () {}); })
+      .then(function () { closeModal(); toast(S.roster[toNo].n + ' 마을 트리에 편지가 걸렸어요 💌'); })
+      .catch(function () { btn.disabled = false; toast('보내지 못했어요. 편지 보내기가 닫혔거나 인터넷이 불안정해요.'); });
   };
 }
 

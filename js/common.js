@@ -218,3 +218,61 @@ var SFX = (function () {
     soft: function () { tone(880, 0, 0.4, 0.08, 'sine'); }
   };
 })();
+
+/* ────────────────────────────────────────────────────────────
+ *  🏡 마을: 광장(큰 트리) 둘레에 학생마다 작은 마을이 있다
+ *   - 마을 미니 트리에는 받은 편지가 봉투로 걸리고(열기는 주인만), 받은 선물은 트리 아래에 놓인다
+ *   - 봉투 표시(mailbox)는 누구나 보지만 내용·보낸 사람은 없다. 내용(letters)은 받는 사람만 읽는다
+ * ──────────────────────────────────────────────────────────── */
+var HOUSE_COLORS = ['#c8102e', '#1f6b4a', '#2e6fb7', '#8c1c2b', '#e3a72f', '#7b4fa3', '#d9622b', '#2a8c8c'];
+var GIFT_SEND_MAX = 3;   // 선물 하나를 보낼 수 있는 친구 수
+
+/** 작은 집 그림 (번호마다 지붕 색이 다르다) */
+function houseSVG(no) {
+  var c = HOUSE_COLORS[(Number(no) || 0) % HOUSE_COLORS.length];
+  return '<svg viewBox="0 0 120 110" class="house" aria-hidden="true">' +
+    '<rect x="18" y="48" width="84" height="58" rx="4" fill="#fff6e6" stroke="#6b4423" stroke-width="3"/>' +
+    '<path d="M8 52 L60 12 L112 52 Z" fill="' + c + '" stroke="#5a1a1a" stroke-width="3" stroke-linejoin="round"/>' +
+    '<path d="M14 50 Q60 30 106 50" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".95"/>' +
+    '<rect x="78" y="20" width="12" height="22" fill="#8a5a3a"/>' +
+    '<rect x="48" y="70" width="24" height="36" rx="3" fill="#8a5a3a"/><circle cx="67" cy="89" r="2" fill="#f2c14e"/>' +
+    '<rect x="26" y="62" width="16" height="16" rx="2" fill="#ffe08a" stroke="#6b4423" stroke-width="2"/>' +
+    '<rect x="80" y="62" width="16" height="16" rx="2" fill="#ffe08a" stroke="#6b4423" stroke-width="2"/></svg>';
+}
+/* 마을 미니 트리 위 봉투 자리 / 트리 아래 선물 자리 (마을 장면 크기에 대한 %) */
+var ENV_SLOTS = [[50, 30], [43, 42], [57, 41], [37, 55], [50, 52], [63, 54], [32, 67], [44, 65], [56, 66], [68, 67], [40, 77], [60, 77], [50, 40], [50, 72]];
+var GIFT_SLOTS = [[50, 92], [36, 93], [64, 93], [24, 94], [76, 94], [43, 96], [57, 96], [14, 95], [86, 95], [30, 97]];
+
+/**
+ * 마을 장면 HTML
+ *  v = { no, name, envs:[{id, mine:true/false, isNew}], gifts:[{id, img, fn}], owner:true/false }
+ *  주인이 아니면 봉투는 '봉인'된 모양(내용·보낸 사람 없음)
+ */
+function villageHTML(v) {
+  var envs = v.envs || [], gifts = v.gifts || [];
+  var e = envs.slice(0, ENV_SLOTS.length).map(function (x, i) {
+    var p = ENV_SLOTS[i];
+    return '<button class="venv' + (x.isNew ? ' new' : '') + (v.owner ? ' open' : ' sealed') + '" data-env="' + esc(x.id) + '" style="left:' + p[0] + '%;top:' + p[1] + '%" aria-label="편지">' +
+      '<span class="str"></span>💌</button>';
+  }).join('');
+  if (envs.length > ENV_SLOTS.length) e += '<span class="vmore" style="left:50%;top:84%">💌 +' + (envs.length - ENV_SLOTS.length) + '</span>';
+  var g = gifts.slice(0, GIFT_SLOTS.length).map(function (x, i) {
+    var p = GIFT_SLOTS[i];
+    return '<button class="vgift" data-gift="' + esc(x.id) + '" style="left:' + p[0] + '%;top:' + p[1] + '%"><img src="' + esc(x.img) + '" alt="' + esc(x.fn) + '가 보낸 선물"></button>';
+  }).join('');
+  if (gifts.length > GIFT_SLOTS.length) g += '<span class="vmore" style="left:90%;top:80%">🎁 +' + (gifts.length - GIFT_SLOTS.length) + '</span>';
+  return '<div class="village" data-no="' + esc(v.no) + '">' +
+    '<div class="vsky"></div><div class="vground"></div>' +
+    '<div class="vhouse">' + houseSVG(v.no) + '</div>' +
+    '<img class="vtree" src="img/tree.png" alt="" draggable="false">' +
+    '<div class="vsign">' + esc(v.name) + '네 마을</div>' + e + g + '</div>';
+}
+
+/* ── 고운 말 점검: 친구 기분을 상하게 할 수 있는 말을 미리 걸러 낸다 (완벽하진 않음 — 신고 기능이 함께 있다) ── */
+var BAD_WORDS = ['바보', '멍청', '병신', '븅신', '빙신', 'ㅂㅅ', 'ㅄ', '시발', '씨발', '씨빨', 'ㅅㅂ', 'ㅆㅂ', '개새', '개색', '새끼', 'ㅅㄲ', '꺼져', 'ㄲㅈ', '닥쳐', 'ㄷㅊ', '죽어', '죽을래', '뒤져', '지랄', 'ㅈㄹ', '미친', 'ㅁㅊ', '찐따', '못생겼', '좆', 'ㅗ', '엿먹', '꼴보기', '재수없', '싸가지', '느금', '니애미', '애미', '애비', '패드립', '한심', '쓰레기', '등신', '또라이', '돌아이'];
+/** 걸리는 말이 있으면 그 말을, 없으면 '' */
+function badWord(text) {
+  var t = String(text || '').replace(/[\s.,!?~^*_\-]/g, '');
+  for (var i = 0; i < BAD_WORDS.length; i++) if (t.indexOf(BAD_WORDS[i]) >= 0) return BAD_WORDS[i];
+  return '';
+}

@@ -9,7 +9,7 @@
  */
 'use strict';
 
-var T = { classes: {}, c: '', meta: null, roster: {}, claim: {}, items: {}, reports: {}, tab: 'roster', offs: [] };
+var T = { classes: {}, c: '', meta: null, roster: {}, claim: {}, deliv: {}, items: {}, reports: {}, tab: 'roster', offs: [] };
 var main = function () { return $('main'); };
 
 fbReady.then(boot, fbFail);
@@ -77,6 +77,7 @@ function openClass(c) {
   T.offs.push(FB.on(P + 'roster', function (v) { T.roster = v || {}; if (T.tab === 'roster') render(); }));
   T.offs.push(FB.on(P + 'claim', function (v) { T.claim = v || {}; if (T.tab === 'roster') render(); }));
   T.offs.push(FB.on(P + 'items', function (v) { T.items = v || {}; badge('items', Object.keys(T.items).length); if (T.tab === 'items') render(); }));
+  T.offs.push(FB.on(P + 'deliv', function (v) { T.deliv = v || {}; if (T.tab === 'items') render(); }));
   T.offs.push(FB.on(P + 'reports', function (v) { T.reports = v || {}; var n = Object.keys(T.reports).length; badge('reports', n, true); if (T.tab === 'reports') render(); }));
 }
 function badge(t, n, hot) { var b = $('b_' + t); if (!b) return; b.textContent = n; b.classList.toggle('hidden', !n); b.classList.toggle('hot', !!hot); }
@@ -151,6 +152,17 @@ function renderItems(p) {
       return '<div class="ic' + (it.hid ? ' hid' : '') + '"><div class="ith checker">' + th + '</div><b>' + esc(it.n) + '</b><small>' + k.ico + ' ' + k.name + ' · ' + timeAgo(it.at) + '</small>' +
         '<div class="row"><button class="btn sm" data-hid="' + esc(id) + '">' + (it.hid ? '보이기' : '숨기기') + '</button><button class="btn sm ghost" data-del="' + esc(id) + '">빼기</button></div></div>';
     }).join('') : '<p class="muted">아직 올라온 작품이 없어요.</p>') + '</div></section>';
+  // 친구 마을로 배달된 선물 (광장 트리와 따로 저장됨 — 광장에서 빼도 마을엔 남는다)
+  var dl = [];
+  Object.keys(T.deliv).forEach(function (to) { Object.keys(T.deliv[to] || {}).forEach(function (id) { dl.push({ to: to, id: id, d: T.deliv[to][id] }); }); });
+  dl.sort(function (a, b) { return (b.d.at || 0) - (a.d.at || 0); });
+  p.insertAdjacentHTML('beforeend', '<section class="card"><h2>🎁 친구 마을로 배달된 선물 ' + dl.length + '개</h2>' +
+    '<p class="muted small">광장 트리의 선물을 친구 마을에도 보낸 것이에요. 여기서 빼면 그 친구 마을에서만 사라져요.</p><div class="igrid">' +
+    (dl.length ? dl.map(function (x) {
+      return '<div class="ic"><div class="ith checker"><img src="' + esc(x.d.img) + '" alt=""></div><b>' + esc(x.d.fn) + ' → ' + esc(T.roster[x.to] ? T.roster[x.to].n : x.to) + '</b><small>' + timeAgo(x.d.at) + '</small>' +
+        '<div class="row"><button class="btn sm ghost" data-ddel="' + esc(x.to + '/' + x.id) + '">빼기</button></div></div>';
+    }).join('') : '<p class="muted">아직 배달된 선물이 없어요.</p>') + '</div></section>');
+  p.querySelectorAll('[data-ddel]').forEach(function (b) { b.onclick = function () { if (confirm('친구 마을에서 이 선물을 뺄까요?')) FB.remove('classes/' + T.c + '/deliv/' + b.dataset.ddel); }; });
   p.querySelectorAll('[data-hid]').forEach(function (b) { b.onclick = function () { var id = b.dataset.hid; FB.set('classes/' + T.c + '/items/' + id + '/hid', T.items[id].hid ? null : true); }; });
   p.querySelectorAll('[data-del]').forEach(function (b) { b.onclick = function () { if (confirm('이 작품을 트리에서 완전히 뺄까요?')) FB.remove('classes/' + T.c + '/items/' + b.dataset.del); }; });
 }

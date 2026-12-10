@@ -81,6 +81,24 @@
             }
           }
         },
+        "deliv": {
+          ".read": "auth != null",
+          "$to": {
+            "$id": {
+              ".write": "auth != null && !data.exists() && newData.exists() && root.child('classes/' + $c + '/meta/open').val() === true && root.child('classes/' + $c + '/meta/locked').val() !== true && root.child('classes/' + $c + '/claim/' + newData.child('from').val()).val() === auth.uid && root.child('classes/' + $c + '/items/' + newData.child('gid').val() + '/no').val() === newData.child('from').val() && root.child('classes/' + $c + '/items/' + newData.child('gid').val() + '/t').val() === 'gift'",
+              ".validate": "newData.hasChildren(['from', 'fn', 'gid', 'img', 'at']) && newData.child('from').isString() && newData.child('from').val() !== $to && root.child('classes/' + $c + '/roster/' + $to).exists() && newData.child('fn').val() === root.child('classes/' + $c + '/roster/' + newData.child('from').val() + '/n').val() && newData.child('gid').isString() && newData.child('img').isString() && newData.child('img').val().beginsWith('data:image/') && newData.child('img').val().length < 400000"
+            }
+          }
+        },
+        "mailbox": {
+          ".read": "auth != null",
+          "$to": {
+            "$id": {
+              ".write": "auth != null && ((!data.exists() && newData.exists() && root.child('classes/' + $c + '/letters/' + $to + '/' + $id).exists()) || (data.exists() && !newData.exists() && root.child('classes/' + $c + '/claim/' + $to).val() === auth.uid))",
+              ".validate": "newData.hasChildren(['at']) && newData.child('at').isNumber()"
+            }
+          }
+        },
         "reports": {
           ".read": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()",
           "$id": {
