@@ -14,7 +14,7 @@
     if(p==='secret/pin')return getP('secret/pin')==null;
     m=p.match(/^classes\/(\d+)\/keys\/(\d+)$/);if(m&&getP('hosts/'+uid)!==getP('secret/pin')){return getP(p)==null&&v!=null&&getP('classes/'+m[1]+'/roster/'+m[2])!=null;}
     if(/^classList/.test(p))return getP('hosts/'+uid)===getP('secret/pin');
-    m=p.match(/^classes\/(\d+)\/items\//);if(m){var meta=getP('classes/'+m[1]+'/meta')||{};if(getP('hosts/'+uid)===getP('secret/pin'))return true;return meta.open===true&&!meta.locked;}
+    m=p.match(/^classes\/(\d+)\/items\//);if(m){var meta=getP('classes/'+m[1]+'/meta')||{};if(getP('hosts/'+uid)===getP('secret/pin'))return true;if(!(meta.open===true&&!meta.locked))return false;var cur=getP(p);if(cur==null)return v!=null&&v.uid===uid;if(cur.uid!==uid)return false;if(v==null)return true;return v.uid===uid&&v.no===cur.no&&v.t===cur.t&&(v.hid||null)===(cur.hid||null);}
     m=p.match(/^classes\/(\d+)\/letters\/(\d+)\//);if(m&&v&&v.from){var meta2=getP('classes/'+m[1]+'/meta')||{};return meta2.letters===true&&getP('classes/'+m[1]+'/claim/'+v.from)===uid;}
     return true;}
   function fire(){D.subs.forEach(function(s){if(s.dead)return;try{if(!s.cr(s.p)){s.err&&s.err(new Error('permission_denied'));return;}var v=getP(s.p);var j=JSON.stringify(v);if(j!==s.last){s.last=j;s.cb(v);}}catch(e){console.error(e)}});}

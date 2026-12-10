@@ -69,8 +69,17 @@ function sync() {
   // 사라졌거나 숨긴 것 지우기
   Object.keys(V.shown).forEach(function (id) { if (!keep[id]) { var el = layer.querySelector('[data-id="' + String(id).replace(/"/g, "") + '"]'); if (el) el.remove(); delete V.shown[id]; } });
   ids.forEach(function (id) {
-    if (V.shown[id]) return;
-    V.shown[id] = 1;
+    var sig = itemSig(V.items[id]);
+    if (V.shown[id]) {
+      // 학생이 고친 작품: 같은 자리 요소를 새 모양으로 바꾼다(떨어지는 효과 없이 살짝 반짝)
+      if (V.shown[id] !== sig) {
+        V.shown[id] = sig;
+        var old = layer.querySelector('[data-id="' + String(id).replace(/"/g, "") + '"]');
+        if (old) old.outerHTML = itemHTML(id, V.items[id], { name: true, cls: 'pop' });
+      }
+      return;
+    }
+    V.shown[id] = sig;
     if (V.first) layer.insertAdjacentHTML('beforeend', itemHTML(id, V.items[id], { name: true }));
     else V.queue.push(id);
   });

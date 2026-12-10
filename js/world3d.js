@@ -12,7 +12,7 @@
  *  화면 버튼·창(편지 읽기, 올리기 등)은 student.js가 맡고, 이 파일은 cb(콜백)로 알려 주기만 한다.
  */
 import * as THREE from 'three';
-import { buildOutdoor, makeRenderer, makeStar, makeBulbs, makeCanvasTex, roundRect, makeSnow, ROOF, FONT, HOUSE_S, TREE_R } from './plaza3d.js?v=20261210g';
+import { buildOutdoor, makeRenderer, makeStar, makeBulbs, makeCanvasTex, roundRect, makeSnow, ROOF, FONT, HOUSE_S, TREE_R } from './plaza3d.js?v=20261210h';
 
 const EYE = 1.6, SPEED = 7, WORLD_R = 46;
 
@@ -125,8 +125,12 @@ export function createWorld(host, cb) {
       if (u.gift) cb.onShowGift(insideNo, u.gift);
       return;
     }
-    const hit = ray.intersectObjects(world.items.sprites((it) => it.t === 'card'))[0];
-    if (hit) cb.onCard(hit.object.userData.it);
+    // 내 작품을 누르면 고치기/빼기, 친구 카드를 누르면 읽기
+    const hit = ray.intersectObjects(world.items.sprites((it) => it.t === 'card' || it.no === me))[0];
+    if (!hit) return;
+    const u = hit.object.userData;
+    if (u.it.no === me && cb.onEdit) cb.onEdit(u.id);
+    else cb.onCard(u.it);
   }
 
   const joyEl = $h('w3joy'), knob = $h('w3knob');

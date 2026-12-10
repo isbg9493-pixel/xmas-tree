@@ -219,51 +219,68 @@ function renderMine() {
     return '<div class="mi">' + thumb + '<div><b>' + k.name + '</b>' + (it.hid ? '<small class="err"> 선생님이 숨겼어요</small>' : '') + (it.txt ? '<p>' + esc(it.txt) + '</p>' : '') +
       (sentTo.length ? '<p>🎁 ' + sentTo.map(function (no) { return esc(S.roster[no] ? S.roster[no].n : no); }).join(', ') + ' 마을로 배달했어요</p>' : '') + '</div>' +
       (it.t === 'gift' && isOpen() && sentTo.length < GIFT_SEND_MAX ? '<button class="btn sm green" data-send="' + esc(id) + '">친구 마을로 보내기</button>' : '') +
+      (isOpen() && !it.hid ? '<button class="btn sm gold" data-edit="' + esc(id) + '">✏️ 고치기</button>' : '') +
       (isOpen() ? '<button class="btn sm ghost" data-del="' + esc(id) + '">빼기</button>' : '') + '</div>';
   }).join('');
   box.querySelectorAll('[data-send]').forEach(function (b) { b.onclick = function () { sendGift(b.dataset.send, ''); }; });
-  box.querySelectorAll('[data-del]').forEach(function (b) {
-    b.onclick = function () {
-      if (!confirm('광장 트리에서 뺄까요?\n(친구 마을로 이미 배달한 선물은 그대로 남아요)')) return;
-      FB.remove('classes/' + S.c + '/items/' + b.dataset.del).then(function () { toast('뺐어요.'); }, function () { toast('뺄 수 없어요. 제출이 닫혔을 수 있어요.'); });
-    };
-  });
+  box.querySelectorAll('[data-edit]').forEach(function (b) { b.onclick = function () { editMine(b.dataset.edit); }; });
+  box.querySelectorAll('[data-del]').forEach(function (b) { b.onclick = function () { removeMine(b.dataset.del); }; });
+}
+/** 내 작품 빼기 (광장 트리에서) — 친구 마을로 배달한 선물 사본은 남는다 */
+function removeMine(id, after) {
+  if (!confirm('광장 트리에서 뺄까요?\n(친구 마을로 이미 배달한 선물은 그대로 남아요)')) return;
+  FB.remove('classes/' + S.c + '/items/' + id).then(function () { toast('뺐어요.'); if (after) after(); }, function () { toast('뺄 수 없어요. 제출이 닫혔을 수 있어요.'); });
+}
+/** 내 작품 고치기: 그림·글·스티커·자리를 바꾼다 (같은 작품 번호 그대로 → 개수 제한에 안 걸림) */
+function editMine(id) {
+  var it = S.items[id];
+  if (!it || it.no !== S.me) return toast('내 작품만 고칠 수 있어요.');
+  if (it.hid) return toast('선생님이 숨긴 작품은 고칠 수 없어요. 선생님께 여쭤 보세요.');
+  compose(it.t, id);
 }
 
 /* ───────── 4. 작품 올리기 (오너먼트·선물·카드·스티커) ───────── */
-function compose(t) {
+function compose(t, editId) {
   if (!isOpen()) return toast('지금은 제출이 닫혀 있어요.');
-  if (myCount(t) >= lim(t)) return toast(KINDS[t].name + '은(는) ' + lim(t) + '개까지 낼 수 있어요.');
-  var C = { t: t, img: '', ratio: 1, file: null, x: null, y: null, txt: '', c: CARD_COLORS[0], e: '' };
+  var old = editId ? S.items[editId] : null;   // 고치기 모드면 원래 작품
+  if (editId && !old) return toast('그 작품이 이미 빠졌어요.');
+  if (!old && myCount(t) >= lim(t)) return toast(KINDS[t].name + '은(는) ' + lim(t) + '개까지 낼 수 있어요.');
+  var C = old ? { t: t, img: old.img || '', ratio: 1, file: null, x: old.x, y: old.y, txt: old.txt || '', c: old.c || CARD_COLORS[0], e: old.e || '' }
+              : { t: t, img: '', ratio: 1, file: null, x: null, y: null, txt: '', c: CARD_COLORS[0], e: '' };
   var top = '';
   if (t === 'orn' || t === 'gift') {
     top = '<div class="guide">📱 키노트에서 그린 슬라이드 → <b>…(동작) → 내보내기 → 이미지 → PNG</b> → <b>이미지 저장</b>으로 사진에 저장했다면, 아래에서 그 그림을 골라요.</div>' +
-      '<label class="pick btn green big"><input type="file" accept="image/*" id="file" hidden>🖼 내 그림 고르기</label>' +
-      '<div class="prev hidden" id="prev"><div class="checker"><img id="pimg" alt="미리보기"></div>' +
-      '<label class="tog"><input type="checkbox" id="rmw" checked> 흰 배경 지우기</label></div>' +
-      (t === 'gift' ? '<label class="lbl">🎁 친구 마을로도 보내기 <small class="muted">(선택 · 광장 트리에도 그대로 걸려요)</small><select id="gto"><option value="">보내지 않기</option>' + friendOptions('') + '</select></label>' : '');
+      '<label class="pick btn green big"><input type="file" accept="image/*" id="file" hidden>' + (old ? '🖼 다른 그림으로 바꾸기' : '🖼 내 그림 고르기') + '</label>' +
+      '<div class="prev' + (old ? '' : ' hidden') + '" id="prev"><div class="checker"><img id="pimg" alt="미리보기"' + (old ? ' src="' + esc(old.img) + '"' : '') + '></div>' +
+      '<label class="tog' + (old ? ' hidden' : '') + '" id="rmwl"><input type="checkbox" id="rmw" checked> 흰 배경 지우기</label></div>' +
+      (old && t === 'gift' ? '<p class="hint">💡 그림을 바꿔도 친구 마을로 이미 배달한 선물은 예전 그림 그대로예요.</p>' : '') +
+      (t === 'gift' && !old ? '<label class="lbl">🎁 친구 마을로도 보내기 <small class="muted">(선택 · 광장 트리에도 그대로 걸려요)</small><select id="gto"><option value="">보내지 않기</option>' + friendOptions('') + '</select></label>' : '');
   } else if (t === 'card') {
     top = '<p class="guide">💌 카드는 <b>우리 반 모두에게</b> 하고 싶은 말이에요. 광장 트리에 붙어서 반 친구 모두가 봐요.</p>' +
-      '<textarea id="txt" maxlength="60" rows="3" placeholder="학급 전체에게 하고 싶은 말 (60자까지) — 예: 1년 동안 모두 고마웠어! 메리 크리스마스 🎄"></textarea>' +
-      '<div class="row colors" id="colors">' + CARD_COLORS.map(function (c, i) { return '<button class="cc' + (i ? '' : ' on') + '" data-c="' + c + '" style="background:' + c + '" aria-label="카드 색"></button>'; }).join('') + '</div>' +
+      '<textarea id="txt" maxlength="60" rows="3" placeholder="학급 전체에게 하고 싶은 말 (60자까지) — 예: 1년 동안 모두 고마웠어! 메리 크리스마스 🎄">' + esc(C.txt) + '</textarea>' +
+      '<div class="row colors" id="colors">' + CARD_COLORS.map(function (c, i) { return '<button class="cc' + (c === C.c ? ' on' : '') + '" data-c="' + c + '" style="background:' + c + '" aria-label="카드 색"></button>'; }).join('') + '</div>' +
       '<p class="hint">💡 한 친구에게만 하고 싶은 말은 🏡 내 마을 → 편지 쓰기로 보내요.</p>';
   } else {
-    top = '<div class="stks" id="stks">' + STICKERS.map(function (e) { return '<button class="sk" data-e="' + e + '">' + e + '</button>'; }).join('') + '</div>';
+    top = '<div class="stks" id="stks">' + STICKERS.map(function (e) { return '<button class="sk' + (e === C.e ? ' on' : '') + '" data-e="' + e + '">' + e + '</button>'; }).join('') + '</div>';
   }
   var where = t === 'orn' ? '트리 <b>가지 위</b>를 눌러 걸 자리를 골라요.' : t === 'gift' ? '트리 <b>아래 눈밭</b>을 눌러 놓을 자리를 골라요.' : '붙이고 싶은 자리를 눌러요.';
-  modal('<h3>' + KINDS[t].ico + ' ' + KINDS[t].name + ' 올리기</h3>' + top +
-    '<h4 class="sec">자리 고르기</h4><p class="muted small">' + where + '</p>' +
+  if (old) where = '지금 자리에 그대로 두려면 누르지 않아도 돼요. 옮기려면 ' + where;
+  modal('<h3>' + KINDS[t].ico + ' ' + KINDS[t].name + (old ? ' 고치기 ✏️' : ' 올리기') + '</h3>' + top +
+    '<h4 class="sec">' + (old ? '자리 옮기기' : '자리 고르기') + '</h4><p class="muted small">' + where + '</p>' +
     '<div class="board mini pickb zone-' + t + '" id="pb">' + boardSkeleton('<div class="ghost hidden" id="ghost"></div>') + '</div>' +
     '<p class="err hidden" id="cerr"></p>' +
-    '<div class="row end"><button class="btn ghost" data-close>취소</button><button class="btn red big" id="send" disabled>트리에 걸기 🎄</button></div>');
+    '<div class="row end">' + (old ? '<button class="btn ghost" id="cdel">🗑 빼기</button>' : '') + '<button class="btn ghost" data-close>취소</button><button class="btn red big" id="send" disabled>' + (old ? '고치기 완료 ✏️' : '트리에 걸기 🎄') + '</button></div>');
+  if (old) $('cdel').onclick = function () { removeMine(editId, closeModal); };
 
   var pb = $('pb');
-  pb.querySelector('.layer').innerHTML = sortItems(S.items).filter(function (id) { return !S.items[id].hid; }).map(function (id) { return itemHTML(id, S.items[id], {}); }).join('');
+  // 고치는 중인 작품은 판에서 빼고, 대신 반투명 '미리보기(ghost)'로 보여 준다
+  pb.querySelector('.layer').innerHTML = sortItems(S.items).filter(function (id) { return !S.items[id].hid && id !== editId; }).map(function (id) { return itemHTML(id, S.items[id], {}); }).join('');
   var err = function (m) { var e = $('cerr'); e.textContent = m || ''; e.classList.toggle('hidden', !m); };
   var ready = function () {
     var ok = C.x != null && (t === 'orn' || t === 'gift' ? !!C.img : t === 'card' ? !!C.txt.trim() : !!C.e);
     $('send').disabled = !ok;
   };
+  var sendLabel = old ? '고치기 완료 ✏️' : '트리에 걸기 🎄';
   var drawGhost = function () {
     var g = $('ghost');
     if (C.x == null) { g.classList.add('hidden'); return; }
@@ -286,7 +303,7 @@ function compose(t) {
       loadImageFile(C.file).then(function (im) {
         var r = prepImage(im, $('rmw').checked);
         if (r.err) { err(r.err); return; }
-        C.img = r.url; C.ratio = r.ratio; $('pimg').src = r.url; $('prev').classList.remove('hidden'); err(''); drawGhost(); ready();
+        C.img = r.url; C.ratio = r.ratio; $('pimg').src = r.url; $('prev').classList.remove('hidden'); $('rmwl').classList.remove('hidden'); err(''); drawGhost(); ready();
       }).catch(function (e) { err(e.message); });
     };
     $('file').onchange = function () { C.file = this.files && this.files[0]; redo(); };
@@ -298,23 +315,28 @@ function compose(t) {
     $('stks').querySelectorAll('.sk').forEach(function (b) { b.onclick = function () { C.e = b.dataset.e; $('stks').querySelectorAll('.sk').forEach(function (x) { x.classList.toggle('on', x === b); }); drawGhost(); ready(); }; });
   }
 
+  if (old) { drawGhost(); ready(); }   // 고치기: 원래 자리·모양을 미리 보여 주고 바로 저장할 수 있게
+
   $('send').onclick = function () {
-    if (myCount(t) >= lim(t)) return err(KINDS[t].name + '은(는) ' + lim(t) + '개까지예요.');
+    if (!old && myCount(t) >= lim(t)) return err(KINDS[t].name + '은(는) ' + lim(t) + '개까지예요.');
     if (t === 'card') { var bw = badWord(C.txt); if (bw) return err('"' + bw + '" 같은 말은 친구 기분을 상하게 할 수 있어요. 고운 말로 바꿔 주세요.'); }
     var gto = (t === 'gift' && $('gto')) ? $('gto').value : '';
-    var btn = $('send'); btn.disabled = true; btn.textContent = '거는 중…';
-    var id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    var it = { no: S.me, n: myName(), uid: FB.uid, t: t, x: C.x, y: C.y, at: FB.ts() };
+    var btn = $('send'); btn.disabled = true; btn.textContent = old ? '고치는 중…' : '거는 중…';
+    var id = old ? editId : Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    // 고칠 때는 올린 시각(at)·크기(s)를 그대로 둬서 겹침 순서가 바뀌지 않게 한다
+    var it = { no: S.me, n: myName(), uid: FB.uid, t: t, x: C.x, y: C.y, at: old ? old.at : FB.ts() };
+    if (old && old.s != null) it.s = old.s;
     if (C.img) it.img = C.img;
     if (t === 'card') { it.txt = C.txt.trim().slice(0, 60); it.c = C.c; }
     if (t === 'stk') it.e = C.e;
     FB.set('classes/' + S.c + '/items/' + id, it).then(function () {
       closeModal();
+      if (old) { toast('고쳤어요! 교실 화면에도 바로 바뀌어요 ✏️'); if (S.w3) setTimeout(function () { S.w3.showOnTree(); }, 150); return; }
       if (S.w3) setTimeout(function () { S.w3.showOnTree(); }, 150);   // 3D: 광장 트리 앞에서 내 작품이 걸리는 걸 본다
       if (gto) return deliver(id, C.img, gto).then(function () { toast('광장 트리에 걸고 ' + S.roster[gto].n + ' 마을로도 배달했어요 🎁'); }, function () { toast('트리에는 걸었는데 배달은 못 했어요. 내가 올린 것에서 다시 보내 주세요.'); });
       toast('트리에 걸었어요! 교실 화면을 보세요 ✨');
     }).catch(function (e) {
-      btn.disabled = false; btn.textContent = '트리에 걸기 🎄';
+      btn.disabled = false; btn.textContent = sendLabel;
       err(/permission/i.test(String(e.code || e.message)) ? '올릴 수 없어요. 제출이 닫혔거나 그림이 너무 커요.' : '인터넷이 불안정해요. 다시 눌러 주세요.');
     });
   };
@@ -507,7 +529,7 @@ function openWorld() {
   var wrap = document.createElement('div'); wrap.className = 'w3wrap'; wrap.id = 'w3wrap';
   wrap.innerHTML = '<p class="w3load" id="w3load">🎄 크리스마스 마을로 가는 중…</p>';
   document.body.appendChild(wrap);
-  Promise.all([import(new URL('js/world3d.js?v=20261210g', location.href).href), import(new URL('js/plaza3d.js?v=20261210g', location.href).href)]).then(function (mods) {
+  Promise.all([import(new URL('js/world3d.js?v=20261210h', location.href).href), import(new URL('js/plaza3d.js?v=20261210h', location.href).href)]).then(function (mods) {
     if (!$('w3wrap')) return;
     if (!mods[1].webglOK()) throw new Error('NO_WEBGL');
     S.w3 = mods[0].createWorld(wrap, {
@@ -520,6 +542,7 @@ function openWorld() {
       onWrite: function (no) { writeLetter(no || ''); },
       onSendGift: function (no) { sendGift('', no || ''); },
       onCard: function (it) { toast('💌 ' + it.n + ': ' + it.txt, 5000); },
+      onEdit: editMine,
       on2D: closeWorld
     });
     var l = $('w3load'); if (l) l.remove();
@@ -541,8 +564,22 @@ function chooseKind() {
   modal('<h3>🎨 무엇을 올릴까요?</h3><div class="acts">' + ['orn', 'gift', 'card', 'stk'].map(function (t) {
     var n = myCount(t), m = lim(t), full = n >= m;
     return '<button class="act act-' + t + '" data-t="' + t + '"' + (full ? ' disabled' : '') + '><span class="ai">' + KINDS[t].ico + '</span><b>' + KINDS[t].name + '</b><small>' + n + ' / ' + m + '</small></button>';
-  }).join('') + '</div><p class="muted small">걸 자리는 다음 화면의 작은 트리 판에서 콕 눌러 골라요.</p>');
+  }).join('') + '</div><p class="muted small">걸 자리는 다음 화면의 작은 트리 판에서 콕 눌러 골라요.</p>' + mineMini());
   $('modal').querySelectorAll('.act').forEach(function (b) { b.onclick = function () { compose(b.dataset.t); }; });
+  $('modal').querySelectorAll('[data-edit]').forEach(function (b) { b.onclick = function () { editMine(b.dataset.edit); }; });
+  $('modal').querySelectorAll('[data-del]').forEach(function (b) { b.onclick = function () { removeMine(b.dataset.del, chooseKind); }; });
+}
+/** 3D 창 안의 '내가 올린 것' (고치기·빼기) */
+function mineMini() {
+  var ids = sortItems(S.items).filter(function (id) { return S.items[id].no === S.me; });
+  if (!ids.length) return '';
+  return '<h4 class="sec">✏️ 내가 올린 것 고치기 · 빼기</h4><p class="muted small">광장에서 내 작품을 콕 눌러도 고칠 수 있어요.</p><div class="mine">' + ids.map(function (id) {
+    var it = S.items[id];
+    var thumb = it.img ? '<img src="' + esc(it.img) + '" alt="">' : it.t === 'card' ? '<span class="mc" style="background:' + esc(it.c) + '">💌</span>' : '<span class="mc">' + esc(it.e) + '</span>';
+    return '<div class="mi">' + thumb + '<div><b>' + KINDS[it.t].name + '</b>' + (it.hid ? '<small class="err"> 선생님이 숨겼어요</small>' : '') + (it.txt ? '<p>' + esc(it.txt) + '</p>' : '') + '</div>' +
+      (!it.hid ? '<button class="btn sm gold" data-edit="' + esc(id) + '">✏️ 고치기</button>' : '') +
+      '<button class="btn sm ghost" data-del="' + esc(id) + '">빼기</button></div>';
+  }).join('') + '</div>';
 }
 
 /* ───────── 창(모달) ───────── */

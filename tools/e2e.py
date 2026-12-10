@@ -56,6 +56,14 @@ try:
     bb=A.locator('#pb').bounding_box(); A.locator('#pb').click(position={'x':bb['width']*0.5,'y':bb['height']*0.45}); time.sleep(0.3)
     pg.screenshot(path='s2_compose.png', clip={'x':1000,'y':0,'width':1000,'height':900})
     A.locator('#send').click(); time.sleep(0.8)
+    # ✏️ A 오너먼트 고치기: 자리 옮기기 → 같은 id, x 바뀜 / B가 A 작품 고치기 → 거절
+    D0=pg.evaluate('window.__DB.data'); oid=[k for k,v in D0['classes'][code]['items'].items() if v['no']=='01'][0]; ox=D0['classes'][code]['items'][oid]['x']
+    A.locator(f'[data-edit="{oid}"]').click(); pg.wait_for_timeout(300)
+    print('edit modal title:', A.locator('#modal h3').inner_text(), 'send enabled:', A.locator('#send').is_enabled())
+    bb=A.locator('#pb').bounding_box(); A.locator('#pb').click(position={'x':bb['width']*0.43,'y':bb['height']*0.6}); pg.wait_for_timeout(200)
+    A.locator('#send').click(); pg.wait_for_timeout(600)
+    D1=pg.evaluate('window.__DB.data')['classes'][code]['items']; print('edited same id:', oid in D1, 'x changed:', D1[oid]['x']!=ox, 'count A items:', sum(1 for v in D1.values() if v['no']=='01'))
+    print('B edits A item:', pg.frame(url=lambda u:'uid=B' in u).evaluate(f"FB.get('classes/{code}/items/{oid}').then(v=>{{v.x=0.5;return FB.set('classes/{code}/items/{oid}',v)}}).then(()=> 'WROTE', ()=> 'DENIED')"))
     # B gift + card
     B.locator('.act-gift').click(); B.locator('#file').set_input_files('test_gift.png'); time.sleep(1); B.locator('#gto').select_option('01')
     bb=B.locator('#pb').bounding_box(); B.locator('#pb').click(position={'x':bb['width']*0.62,'y':bb['height']*0.9}); time.sleep(0.2); B.locator('#send').click(); time.sleep(0.6)
@@ -118,6 +126,10 @@ try:
     fa.locator('#send').click(); pg.wait_for_timeout(3500)
     print('after compose where:', fa.locator('#w3where').inner_text())
     pg.screenshot(path='w4_tree.png', clip={'x':1000,'y':0,'width':1000,'height':900})
+    fa.locator('.w3b[data-a=compose]').click(); pg.wait_for_timeout(400)
+    print('3D mine edit buttons:', fa.locator('#modal [data-edit]').count())
+    fa.locator('#modal [data-edit]').first.click(); pg.wait_for_timeout(400)
+    print('3D edit modal:', fa.locator('#modal h3').inner_text()); fa.locator('#modal [data-close]').first.click(); pg.wait_for_timeout(300)
     fa.locator('.w3b[data-a=home]').click(); pg.wait_for_timeout(1500)
     # 봉투 누르기: 화면 가운데 위쪽(트리) 여러 곳을 눌러 편지 창이 뜨는지
     cv=fa.locator('#w3wrap canvas').bounding_box(); ep=fa.evaluate("S.w3.envPoint()"); print('env point', ep)

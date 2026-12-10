@@ -209,9 +209,19 @@ function makeItemLayer(scene, opt) {
       const keep = new Set(), added = [];
       Object.keys(all || {}).forEach((id) => {
         const it = all[id]; if (!it || it.hid || !it.t) return;
-        keep.add(id); if (map.has(id)) return;
+        keep.add(id);
+        const sig = [it.x, it.y, it.s || 1, it.txt || '', it.c || '', it.e || '', (it.img || '').length, (it.img || '').slice(-24)].join('|');
+        if (map.has(id)) {
+          const old = map.get(id);
+          if (old.sig === sig) return;
+          // 학생이 고친 작품 → 새 모양으로 바꿔 그 자리에서 반짝 (떨어지는 효과 없이)
+          scene.remove(old.obj);
+          const obj2 = make(id, it);
+          map.set(id, { obj: obj2, it, sig, born: 0, burst: false });
+          return;
+        }
         const obj = make(id, it);
-        const rec = { obj, it, born: o.animate ? performance.now() : 0, burst: !!o.animate };
+        const rec = { obj, it, sig, born: o.animate ? performance.now() : 0, burst: !!o.animate };
         if (o.animate) obj.position.y += 14;
         map.set(id, rec); added.push(id);
       });

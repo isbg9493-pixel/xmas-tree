@@ -120,6 +120,11 @@ function boardSkeleton(extra) {
 }
 /** 판 위에 작품 목록 그리기 (겹침 순서: 스티커 → 선물 → 오너먼트 → 카드) */
 var Z = { stk: 1, gift: 2, orn: 3, card: 4 };
+/** 작품 모양 표시(자리·글·그림이 바뀌면 달라짐) — TV·3D가 '고친 작품'을 알아보고 다시 그리게 */
+function itemSig(it) {
+  var im = it.img || '';
+  return [it.x, it.y, it.s || 1, it.txt || '', it.c || '', it.e || '', im.length, im.slice(-24)].join('|');
+}
 function sortItems(items) {
   return Object.keys(items || {}).filter(function (id) { return items[id] && items[id].t; })
     .sort(function (a, b) { var A = items[a], B = items[b]; return (Z[A.t] - Z[B.t]) || ((A.at || 0) - (B.at || 0)); });

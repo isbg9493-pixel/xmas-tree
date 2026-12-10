@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#17402f">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎄</text></svg>">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-<link rel="stylesheet" href="css/base.css?v=20261210g">
-<link rel="stylesheet" href="css/tree.css?v=20261210g">
+<link rel="stylesheet" href="css/base.css?v=20261210h">
+<link rel="stylesheet" href="css/tree.css?v=20261210h">
 <!-- 3D 광장(three.js): 모듈 이름 'three'를 CDN 주소로 연결 -->
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <title>우리 반 크리스마스트리 · TV</title>
@@ -34,13 +34,13 @@
 </main>
 <div id="toast" class="toast hidden"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script src="js/config.js?v=20261210g"></script>
-<script src="js/common.js?v=20261210g"></script>
-<script type="module" src="js/fb.js?v=20261210g"></script>
-<script src="js/tree.js?v=20261210g"></script>
+<script src="js/config.js?v=20261210h"></script>
+<script src="js/common.js?v=20261210h"></script>
+<script type="module" src="js/fb.js?v=20261210h"></script>
+<script src="js/tree.js?v=20261210h"></script>
 <script type="module">
   // 3D가 되면 3D 광장으로, 안 되면(WebGL 없음·불러오기 실패) 지금의 2D 그대로
-  import { createPlaza, webglOK } from './js/plaza3d.js?v=20261210g';
+  import { createPlaza, webglOK } from './js/plaza3d.js?v=20261210h';
   if (webglOK() && !/[?&]2d=1/.test(location.search)) { window.createPlaza = createPlaza; window.dispatchEvent(new Event('plaza3d-ready')); }
 </script>
 </body>
