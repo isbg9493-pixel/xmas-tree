@@ -54,14 +54,3 @@
 .qrrow{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
 .url{display:block;word-break:break-all;background:#f3f7f4;padding:8px;border-radius:8px;font-size:13px;margin-bottom:6px}
 .danger{color:var(--bad)}
-/* 개인 번호 카드 인쇄 */
-.printArea{display:none}
-@media print{
-  body>*:not(.printArea){display:none!important}
-  .printArea{display:grid!important;grid-template-columns:1fr 1fr;gap:6mm;padding:6mm}
-  .pcard{border:1.5px dashed #888;border-radius:4mm;padding:4mm;display:flex;gap:4mm;align-items:center;break-inside:avoid;font-size:11pt}
-  .pcard p{margin:1mm 0}
-  .pc{color:#555;font-size:9pt}
-  .pn{font-size:16pt;font-weight:800}
-  .pk{font-size:18pt;letter-spacing:.15em}
-}

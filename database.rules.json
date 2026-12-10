@@ -36,8 +36,11 @@
           }
         },
         "keys": {
-          ".read": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()",
-          "$no": { ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}$/)" }
+          ".read": false,
+          "$no": {
+            ".write": "auth != null && !data.exists() && newData.exists() && root.child('classes/' + $c + '/roster/' + $no).exists()",
+            ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}$/)"
+          }
         },
         "try": {
           "$uid": {

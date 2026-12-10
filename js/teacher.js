@@ -2,14 +2,14 @@
  * 교사 화면 (teacher.html)
  *
  *  - 교사 비밀번호: hosts/{내 uid}에 입력값을 쓰고, 규칙이 secret/pin과 같으면 '교사'로 인정(골든벨과 같은 방식)
- *  - 학급 만들기(코드 4자리) · 명단 올리기 · 개인 번호 카드 인쇄
+ *  - 학급 만들기(코드 4자리) · 명단 올리기 · 학생 비밀번호 상태 보기·초기화 (비밀번호는 학생이 스스로 정함)
  *  - 작품 관리(숨기기·빼기), 편지 신고 확인, 제출 열기/닫기 · 편지 켜기/끄기 · 트리 잠그기 · 개수 제한
  *
  *  🔒 편지 내용은 교사도 읽을 수 없다(규칙이 받는 학생 기기에게만 열어 줌). 학생이 '선생님께 알리기'를 누른 편지만 reports로 온다.
  */
 'use strict';
 
-var T = { classes: {}, c: '', meta: null, roster: {}, keys: {}, claim: {}, items: {}, reports: {}, tab: 'roster', offs: [] };
+var T = { classes: {}, c: '', meta: null, roster: {}, claim: {}, items: {}, reports: {}, tab: 'roster', offs: [] };
 var main = function () { return $('main'); };
 
 fbReady.then(boot, fbFail);
@@ -67,7 +67,7 @@ function openClass(c) {
   stop(); T.c = c; T.tab = T.tab || 'roster';
   main().innerHTML = '<header class="thead"><button class="btn ghost sm" id="back">← 학급 목록</button><h1 id="ctitle"></h1></header>' +
     '<nav class="ttabs">' +
-    [['roster', '👥 명단·개인 번호'], ['items', '🎄 작품 관리'], ['reports', '🚨 편지 신고'], ['set', '⚙️ 설정·주소']].map(function (t) {
+    [['roster', '👥 명단·비밀번호'], ['items', '🎄 작품 관리'], ['reports', '🚨 편지 신고'], ['set', '⚙️ 설정·주소']].map(function (t) {
       return '<button data-t="' + t[0] + '"' + (T.tab === t[0] ? ' class="on"' : '') + '>' + t[1] + '<span class="badge hidden" id="b_' + t[0] + '"></span></button>';
     }).join('') + '</nav><section id="pane"></section>';
   $('back').onclick = function () { FB.get('classList').then(function (v) { T.classes = v || {}; home(); }); };
@@ -75,7 +75,6 @@ function openClass(c) {
   var P = 'classes/' + c + '/';
   T.offs.push(FB.on(P + 'meta', function (v) { T.meta = v; if (!v) return home(); $('ctitle').innerHTML = esc(v.name) + ' <small>코드 ' + c + '</small>'; if (T.tab === 'set') render(); }));
   T.offs.push(FB.on(P + 'roster', function (v) { T.roster = v || {}; if (T.tab === 'roster') render(); }));
-  T.offs.push(FB.on(P + 'keys', function (v) { T.keys = v || {}; if (T.tab === 'roster') render(); }));
   T.offs.push(FB.on(P + 'claim', function (v) { T.claim = v || {}; if (T.tab === 'roster') render(); }));
   T.offs.push(FB.on(P + 'items', function (v) { T.items = v || {}; badge('items', Object.keys(T.items).length); if (T.tab === 'items') render(); }));
   T.offs.push(FB.on(P + 'reports', function (v) { T.reports = v || {}; var n = Object.keys(T.reports).length; badge('reports', n, true); if (T.tab === 'reports') render(); }));
@@ -89,29 +88,29 @@ function render() {
   else renderSet(p);
 }
 
-/* 명단 + 개인 번호 */
-function newKey() { return String(Math.floor(Math.random() * 10000)).padStart(4, '0'); }
+/* 명단 + 비밀번호 상태 (비밀번호는 학생이 처음 들어올 때 스스로 정한다 — 교사는 초기화만) */
 function renderRoster(p) {
   var nos = Object.keys(T.roster).sort();
+  var done = nos.filter(function (no) { return T.claim[no]; }).length;
   p.innerHTML = '<div class="grid2">' +
     '<section class="card"><h2>명단 올리기</h2><p class="muted small">한 줄에 한 명씩. 번호를 앞에 쓰면 그 번호로(예: <code>3 김민지</code>), 안 쓰면 순서대로 1, 2, 3…</p>' +
     '<textarea id="rtext" rows="12" placeholder="김민지&#10;이준호&#10;박서연">' + esc(nos.map(function (no) { return Number(no) + ' ' + T.roster[no].n; }).join('\n')) + '</textarea>' +
-    '<div class="row"><button class="btn red" id="rsave">명단 저장</button><span class="muted small">이미 있는 학생의 개인 번호는 그대로 둬요.</span></div></section>' +
-    '<section class="card"><div class="row between"><h2>개인 번호 (' + nos.length + '명)</h2><button class="btn gold" id="print"' + (nos.length ? '' : ' disabled') + '>🖨 개인 번호 카드 인쇄</button></div>' +
-    '<p class="muted small">학생은 처음 한 번 이 번호를 넣어요. 이 번호가 있어야 그 이름으로 들어가서 받은 편지를 볼 수 있어요. 아이패드를 바꿔도 같은 번호로 다시 들어오면 돼요.</p>' +
-    '<table class="tbl"><thead><tr><th>번호</th><th>이름</th><th>개인 번호</th><th>접속</th><th></th></tr></thead><tbody>' +
+    '<div class="row"><button class="btn red" id="rsave">명단 저장</button><span class="muted small">이름이 같은 학생은 비밀번호·접속을 그대로 둬요.</span></div></section>' +
+    '<section class="card"><div class="row between"><h2>비밀번호 정한 학생 ' + done + ' / ' + nos.length + '</h2></div>' +
+    '<p class="muted small">학생이 처음 들어올 때 <b>나만 아는 비밀번호 4자리</b>를 스스로 정해요. 아이패드를 바꿔도 그 번호로 다시 들어와요. ' +
+    '잊어버렸거나, 다른 친구가 먼저 그 이름으로 정한 것 같으면 [초기화]를 눌러 주세요. (비밀번호는 선생님도 볼 수 없어요)</p>' +
+    '<table class="tbl"><thead><tr><th>번호</th><th>이름</th><th>비밀번호</th><th></th></tr></thead><tbody>' +
     nos.map(function (no) {
-      return '<tr><td>' + Number(no) + '</td><td>' + esc(T.roster[no].n) + '</td><td class="mono">' + esc(T.keys[no] || '-') + '</td><td>' + (T.claim[no] ? '✅' : '<span class="muted">-</span>') + '</td>' +
-        '<td><button class="btn sm ghost" data-rk="' + no + '" title="번호를 새로 만들고 접속을 풀어요">번호 새로</button></td></tr>';
+      return '<tr><td>' + Number(no) + '</td><td>' + esc(T.roster[no].n) + '</td><td>' + (T.claim[no] ? '✅ 정함' : '<span class="muted">아직</span>') + '</td>' +
+        '<td><button class="btn sm ghost" data-rk="' + no + '">초기화</button></td></tr>';
     }).join('') + '</tbody></table></section></div>';
   $('rsave').onclick = saveRoster;
-  $('print').onclick = printCards;
   p.querySelectorAll('[data-rk]').forEach(function (b) {
     b.onclick = function () {
       var no = b.dataset.rk;
-      if (!confirm(T.roster[no].n + ' 학생의 개인 번호를 새로 만들까요?\n지금 접속한 기기는 다시 새 번호를 넣어야 해요. (받은 편지는 그대로 남아요)')) return;
-      var up = {}; up['keys/' + no] = newKey(); up['claim/' + no] = null;
-      FB.update('classes/' + T.c, up).then(function () { toast('새 번호를 만들었어요. 카드를 다시 인쇄해 주세요.'); });
+      if (!confirm(T.roster[no].n + ' 학생의 비밀번호를 초기화할까요?\n지금 접속한 기기는 나가고, 학생이 다음에 들어올 때 새 비밀번호를 정해요. (받은 편지는 그대로 남아요)')) return;
+      var up = {}; up['keys/' + no] = null; up['claim/' + no] = null;
+      FB.update('classes/' + T.c, up).then(function () { toast('초기화했어요. 학생이 들어와서 새 비밀번호를 정하면 돼요.'); });
     };
   });
 }
@@ -130,25 +129,13 @@ function saveRoster() {
   });
   if (bad.length) return toast('이 줄을 확인해 주세요:\n' + bad.slice(0, 3).join('\n'), 5000);
   if (!Object.keys(roster).length) return toast('명단이 비어 있어요.');
-  var keys = {}, claim = {};
-  Object.keys(roster).forEach(function (no) {
-    var same = T.roster[no] && T.roster[no].n === roster[no].n;
-    keys[no] = same && T.keys[no] ? T.keys[no] : newKey();
-    if (same && T.claim[no]) claim[no] = T.claim[no];
+  // 이름이 바뀌었거나 빠진 번호는 비밀번호·접속을 지운다 (번호가 다른 학생에게 넘어가면 안 되니까)
+  // 비밀번호(keys)는 교사도 읽을 수 없어서, 바뀐 번호만 골라 지운다
+  var up = { roster: roster };
+  Object.keys(T.roster).forEach(function (no) {
+    if (!roster[no] || roster[no].n !== T.roster[no].n) { up['keys/' + no] = null; up['claim/' + no] = null; }
   });
-  FB.update('classes/' + T.c, { roster: roster, keys: keys, claim: claim }).then(function () { toast('명단을 저장했어요. 개인 번호 카드를 인쇄해 나눠 주세요.'); }, function (e) { toast('저장하지 못했어요: ' + (e.code || e.message)); });
-}
-function printCards() {
-  var url = pageURL('index.html', { c: T.c });
-  var nos = Object.keys(T.roster).sort();
-  var box = $('printArea');
-  box.innerHTML = nos.map(function (no) {
-    return '<div class="pcard"><div class="pq" id="pq' + no + '"></div><div><p class="pc">' + esc(T.meta.name) + ' · 우리 반 크리스마스트리 🎄</p>' +
-      '<p class="pn">' + Number(no) + '. ' + esc(T.roster[no].n) + '</p><p>학급 코드 <b>' + T.c + '</b></p><p>개인 번호 <b class="pk">' + esc(T.keys[no] || '') + '</b></p>' +
-      '<p class="small">🔒 개인 번호는 나만 알고 있어요. 친구에게 보여 주지 않아요.</p></div></div>';
-  }).join('');
-  nos.forEach(function (no) { try { new QRCode($('pq' + no), { text: url, width: 110, height: 110, correctLevel: QRCode.CorrectLevel.M }); } catch (e) {} });
-  setTimeout(function () { window.print(); }, 400);
+  FB.update('classes/' + T.c, up).then(function () { toast('명단을 저장했어요. 학생들이 처음 들어올 때 비밀번호를 정해요.'); }, function (e) { toast('저장하지 못했어요: ' + (e.code || e.message)); });
 }
 
 /* 작품 관리 */

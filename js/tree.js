@@ -52,7 +52,7 @@ function sync() {
   var keep = {};
   ids.forEach(function (id) { keep[id] = 1; });
   // 사라졌거나 숨긴 것 지우기
-  Object.keys(V.shown).forEach(function (id) { if (!keep[id]) { var el = layer.querySelector('[data-id="' + CSS.escape(id) + '"]'); if (el) el.remove(); delete V.shown[id]; } });
+  Object.keys(V.shown).forEach(function (id) { if (!keep[id]) { var el = layer.querySelector('[data-id="' + String(id).replace(/"/g, "") + '"]'); if (el) el.remove(); delete V.shown[id]; } });
   ids.forEach(function (id) {
     if (V.shown[id]) return;
     V.shown[id] = 1;
@@ -66,7 +66,7 @@ function sync() {
 /** 겹침 순서 다시 맞추기 (스티커 → 선물 → 오너먼트 → 카드) */
 function reorder() {
   var layer = $('board').querySelector('.layer');
-  sortItems(V.items).forEach(function (id) { var el = layer.querySelector('[data-id="' + CSS.escape(id) + '"]'); if (el) layer.appendChild(el); });
+  sortItems(V.items).forEach(function (id) { var el = layer.querySelector('[data-id="' + String(id).replace(/"/g, "") + '"]'); if (el) layer.appendChild(el); });
 }
 /** 새 작품을 하나씩 (여러 명이 동시에 내도 차례로 보이게) */
 function pump() {
@@ -81,7 +81,7 @@ function pump() {
   SFX.chime();
   banner(it);
   setTimeout(function () {
-    var el = layer.querySelector('[data-id="' + CSS.escape(id) + '"]');
+    var el = layer.querySelector('[data-id="' + String(id).replace(/"/g, "") + '"]');
     if (el) el.classList.remove('arrive', 'arrive-' + it.t);
     V.busy = false; pump();
   }, V.queue.length > 3 ? 900 : 1800);

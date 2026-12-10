@@ -9,9 +9,10 @@
   function setP(p,v){var ps=parts(p);if(!ps.length){D.data=v||{};return;}var o=D.data;for(var i=0;i<ps.length-1;i++){if(o[ps[i]]==null||typeof o[ps[i]]!=='object')o[ps[i]]={};o=o[ps[i]];}
     if(v==null)delete o[ps[ps.length-1]];else o[ps[ps.length-1]]=JSON.parse(JSON.stringify(v));D.data=clean(D.data)||{};}
   function canRead(p){var m=p.match(/^classes\/(\d+)\/(letters|sent)\/(\d+)/);if(m){return getP('classes/'+m[1]+'/claim/'+m[3])===uid;}
-    if(/^classes\/\d+\/(keys|reports)/.test(p)||/^classList/.test(p))return getP('hosts/'+uid)!=null&&getP('hosts/'+uid)===getP('secret/pin');return true;}
+    if(/^classes\/\d+\/keys/.test(p))return false;if(/^classes\/\d+\/(reports)/.test(p)||/^classList/.test(p))return getP('hosts/'+uid)!=null&&getP('hosts/'+uid)===getP('secret/pin');return true;}
   function canWrite(p,v){var m=p.match(/^classes\/(\d+)\/claim\/(\d+)$/);if(m&&getP('hosts/'+uid)!==getP('secret/pin')){return v===uid&&getP('classes/'+m[1]+'/keys/'+m[2])!=null&&getP('classes/'+m[1]+'/try/'+uid)===getP('classes/'+m[1]+'/keys/'+m[2]);}
     if(p==='secret/pin')return getP('secret/pin')==null;
+    m=p.match(/^classes\/(\d+)\/keys\/(\d+)$/);if(m&&getP('hosts/'+uid)!==getP('secret/pin')){return getP(p)==null&&v!=null&&getP('classes/'+m[1]+'/roster/'+m[2])!=null;}
     if(/^classList/.test(p))return getP('hosts/'+uid)===getP('secret/pin');
     m=p.match(/^classes\/(\d+)\/items\//);if(m){var meta=getP('classes/'+m[1]+'/meta')||{};if(getP('hosts/'+uid)===getP('secret/pin'))return true;return meta.open===true&&!meta.locked;}
     m=p.match(/^classes\/(\d+)\/letters\/(\d+)\//);if(m&&v&&v.from){var meta2=getP('classes/'+m[1]+'/meta')||{};return meta2.letters===true&&getP('classes/'+m[1]+'/claim/'+v.from)===uid;}

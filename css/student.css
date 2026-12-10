@@ -88,3 +88,4 @@ body{background:linear-gradient(180deg,#e7f1ea 0%,#f6f9f7 60%)}
 .paper .from{text-align:right}
 .paper.read .body{font-size:19px;line-height:34px;margin:6px 0 10px;white-space:normal;word-break:break-all}
 .openenv{margin:6px 0}
+.nm.fresh small{color:var(--red);font-weight:700}

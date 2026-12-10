@@ -1,12 +1,12 @@
 /**
  * 학생 화면 (index.html) — 아이패드
  *
- * 흐름: 학급 코드 → 내 이름 고르기 → 개인 번호(4자리) → 홈
+ * 흐름: 학급 코드 → 내 이름 고르기 → 비밀번호(처음엔 스스로 정함) → 홈
  *   홈 [🎄 트리 꾸미기] 키노트에서 저장한 PNG 올리기 / 카드 / 스티커 → 미니 트리에서 자리 누르기 → 제출
  *   홈 [✉️ 편지함]     친구에게 편지 보내기 · 받은 편지 읽기(나만 볼 수 있음) · 신고
  *
  * 이 기기에 기억하는 것: xt_c(학급 코드), xt_me_{코드}(내 번호)
- * 개인 번호는 선생님이 나눠 준 카드에 있다. 맞아야만 그 이름을 '내 것(claim)'으로 잡을 수 있고,
+ * 비밀번호는 학생이 처음 들어올 때 스스로 정한다. 맞아야만 그 이름을 '내 것(claim)'으로 잡을 수 있고,
  * 받은 편지는 claim이 내 기기일 때만 규칙이 읽게 해 준다.
  */
 'use strict';
@@ -49,8 +49,8 @@ function openClass(c) {
     S.offs.push(FB.on('classes/' + c + '/roster', function (r) { S.roster = r || {}; refresh(); }));
     S.offs.push(FB.on('classes/' + c + '/claim', function (cl) {
       S.claim = cl || {};
-      // 다른 기기가 내 이름을 개인 번호로 다시 가져가면 이 기기는 나간다
-      if (S.me && S.claim[S.me] !== FB.uid) { var was = S.me; S.me = ''; stopLetters(); store('xt_me_' + S.c, null); showNames('다른 기기에서 ' + (S.roster[was] ? S.roster[was].n : '') + ' 이름으로 들어갔어요. 이 기기에서 다시 하려면 개인 번호를 넣어 주세요.'); return; }
+      // 다른 기기가 내 이름을 비밀번호로 다시 가져가면 이 기기는 나간다
+      if (S.me && S.claim[S.me] !== FB.uid) { var was = S.me; S.me = ''; stopLetters(); store('xt_me_' + S.c, null); showNames('다른 기기에서 ' + (S.roster[was] ? S.roster[was].n : '') + ' 이름으로 들어갔어요. 이 기기에서 다시 하려면 비밀번호를 넣어 주세요.'); return; }
       refresh();
     }));
     S.offs.push(FB.on('classes/' + c + '/items', function (it) { S.items = it || {}; if (S.me) { renderBoard(); renderMine(); renderActions(); } }));
@@ -65,7 +65,7 @@ function stopAll() { S.offs.forEach(function (f) { try { f(); } catch (e) {} });
 function stopLetters() { S.letOffs.forEach(function (f) { try { f(); } catch (e) {} }); S.letOffs = []; S.inbox = {}; S.sent = {}; }
 function refresh() { if (S.me) { renderHead(); renderActions(); renderLetters(); } else if ($('names')) renderNameList(); }
 
-/* ───────── 2. 이름 고르기 + 개인 번호 ───────── */
+/* ───────── 2. 이름 고르기 + 비밀번호 ───────── */
 function showNames(msg) {
   app().innerHTML =
     '<section class="gate card fadein wide">' +
@@ -81,31 +81,59 @@ function renderNameList() {
   var nos = Object.keys(S.roster).sort();
   if (!nos.length) { box.innerHTML = '<p class="muted">아직 선생님이 명단을 올리지 않았어요.</p>'; return; }
   box.innerHTML = nos.map(function (no) {
-    var taken = S.claim[no] && S.claim[no] !== FB.uid;
-    return '<button class="nm' + (taken ? ' taken' : '') + '" data-no="' + no + '"><small>' + Number(no) + '</small>' + esc(S.roster[no].n) + '</button>';
+    var fresh = !S.claim[no];
+    return '<button class="nm' + (fresh ? ' fresh' : '') + '" data-no="' + no + '"><small>' + Number(no) + (fresh ? ' · 처음' : '') + '</small>' + esc(S.roster[no].n) + '</button>';
   }).join('');
   box.querySelectorAll('.nm').forEach(function (b) { b.onclick = function () { askKey(b.dataset.no); }; });
 }
-function askKey(no) {
+/**
+ * 비밀번호 (학생이 스스로 정함)
+ *  - 아직 아무 기기도 이 이름을 안 잡았으면(claim 없음) → '처음이에요' 새 비밀번호 4자리 두 번 넣기
+ *  - 이미 잡혀 있으면 → 내 비밀번호 넣기 (기기를 바꿨을 때)
+ *  순서: try(내가 넣은 값) → keys(처음일 때만, 규칙이 '비어 있을 때만' 허락) → claim(규칙이 try===keys 확인)
+ *  잊어버리면 선생님이 [비밀번호 초기화] → 다시 정한다.
+ */
+function askKey(no, forceMode) {
   var n = S.roster[no] ? S.roster[no].n : '';
-  modal('<h3>' + esc(n) + ' 맞나요?</h3>' +
-    '<p class="muted">선생님이 준 카드의 <b>개인 번호 4자리</b>를 넣어 주세요. 이 번호가 있어야 내 편지를 나만 볼 수 있어요.</p>' +
-    '<input id="key" inputmode="numeric" maxlength="4" placeholder="개인 번호" autocomplete="off" class="keyin">' +
+  var isNew = forceMode ? forceMode === 'new' : !S.claim[no];
+  modal('<h3>' + esc(n) + (isNew ? ', 처음 왔어요! 👋' : ' 맞나요?') + '</h3>' +
+    (isNew
+      ? '<p class="muted">나만 아는 <b>비밀번호 4자리</b>를 정해요. 이 번호가 있어야 내 편지를 나만 볼 수 있어요.<br>🔒 친구에게 알려 주지 마세요. 잊어버리면 선생님께 말해요.</p>' +
+        '<input id="key" inputmode="numeric" maxlength="4" placeholder="새 비밀번호" autocomplete="off" class="keyin">' +
+        '<input id="key2" inputmode="numeric" maxlength="4" placeholder="한 번 더" autocomplete="off" class="keyin" style="margin-top:10px">'
+      : '<p class="muted">내가 정한 <b>비밀번호 4자리</b>를 넣어 주세요.</p>' +
+        '<input id="key" inputmode="numeric" maxlength="4" placeholder="비밀번호" autocomplete="off" class="keyin">') +
     '<p class="err hidden" id="kerr"></p>' +
-    '<div class="row end"><button class="btn ghost" data-close>취소</button><button class="btn red" id="kok">확인</button></div>');
+    (isNew ? '' : '<p class="hint">내 이름인데 처음 들어오는 거라면 선생님께 말해 주세요. (누가 내 이름으로 먼저 정했을 수 있어요)</p>') +
+    '<div class="row end"><button class="btn ghost" data-close>취소</button><button class="btn red" id="kok">' + (isNew ? '정하고 들어가기' : '확인') + '</button></div>');
   setTimeout(function () { $('key').focus(); }, 50);
+  var P = 'classes/' + S.c + '/';
   var ok = function () {
     var k = $('key').value.replace(/\D/g, '');
     if (k.length !== 4) return showErr('숫자 4자리를 넣어 주세요.');
+    if (isNew && $('key2').value.replace(/\D/g, '') !== k) { $('key2').value = ''; return showErr('두 번 넣은 번호가 달라요. 다시 넣어 주세요.'); }
+    if (isNew && /^(\d)\1{3}$|^(0123|1234|2345|3456|4567|5678|6789|9876|4321)$/.test(k)) return showErr('너무 쉬운 번호예요. 친구가 맞히기 어려운 번호로 정해 주세요.');
     $('kok').disabled = true;
-    FB.set('classes/' + S.c + '/try/' + FB.uid, k)
-      .then(function () { return FB.set('classes/' + S.c + '/claim/' + no, FB.uid); })
-      .then(function () { S.me = no; store('xt_me_' + S.c, no); closeModal(); enterHome(); toast('반가워요, ' + n + '! 🎄'); })
-      .catch(function () { $('kok').disabled = false; showErr('개인 번호가 맞지 않아요. 카드를 다시 확인해 주세요.'); $('key').value = ''; });
+    FB.set(P + 'try/' + FB.uid, k)
+      .then(function () {
+        if (!isNew) return;
+        return FB.set(P + 'keys/' + no, k).catch(function () {
+          // 그사이 다른 기기가 먼저 정했으면 → 비밀번호 넣기로 바꿔 준다
+          throw Object.assign(new Error('TAKEN'), { code: 'TAKEN' });
+        });
+      })
+      .then(function () { return FB.set(P + 'claim/' + no, FB.uid); })
+      .then(function () { S.me = no; store('xt_me_' + S.c, no); closeModal(); enterHome(); toast((isNew ? '비밀번호를 정했어요! ' : '') + '반가워요, ' + n + '! 🎄'); })
+      .catch(function (e) {
+        $('kok').disabled = false;
+        if (e && e.code === 'TAKEN') { closeModal(); askKey(no, 'enter'); return toast('이미 비밀번호가 정해져 있어요. 정한 번호를 넣어 주세요.', 4000); }
+        $('key').value = ''; if ($('key2')) $('key2').value = '';
+        showErr(isNew ? '정하지 못했어요. 인터넷을 확인해 주세요.' : '비밀번호가 맞지 않아요. 잊어버렸다면 선생님께 말해 주세요.');
+      });
   };
-  function showErr(m) { var e = $('kerr'); e.textContent = m; e.classList.remove('hidden'); $('key').classList.remove('shake'); void $('key').offsetWidth; $('key').classList.add('shake'); }
+  function showErr(m) { var e = $('kerr'); e.textContent = m; e.classList.remove('hidden'); var el = $('key'); el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }
   $('kok').onclick = ok;
-  $('key').onkeydown = function (e) { if (e.key === 'Enter') ok(); };
+  ['key', 'key2'].forEach(function (id) { if ($(id)) $(id).onkeydown = function (e) { if (e.key === 'Enter') ok(); }; });
 }
 
 /* ───────── 3. 홈 ───────── */
