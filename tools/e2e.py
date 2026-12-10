@@ -101,6 +101,15 @@ try:
     T.locator('[data-re]').first.fill('민지야, 편지 고마워! 너의 반짝이는 오너먼트 덕분에 트리가 더 예뻐졌단다. 새해에도 지금처럼 웃자!')
     T.locator('[data-send]').first.click(); time.sleep(0.8)
     pg.screenshot(path='s9_teacher_mail.png', clip={'x':0,'y':0,'width':1000,'height':900})
+    # 🔁 명단에 학생으로 넣은 '담임선생님'(03) → 🎓 선생님 합치기
+    tf=pg.frame(url=lambda u:'teacher.html' in u); bf=pg.frame(url=lambda u:'uid=B' in u)
+    tf.evaluate(f"FB.set('classes/{code}/roster/03',{{n:'담임선생님'}})"); pg.wait_for_timeout(500)
+    bf.evaluate(f"(()=>{{const id='zzt1';const up={{}};up['letters/03/'+id]={{from:'02',fn:S.roster['02'].n,txt:'선생님 사랑해요',at:Date.now()}};up['sent/02/'+id]={{to:'03',tn:'담임선생님',txt:'선생님 사랑해요',at:Date.now()}};return FB.update('classes/{code}',up).then(()=>FB.set('classes/{code}/mailbox/03/'+id,{{at:Date.now()}}))}})()")
+    pg.wait_for_timeout(500); tf.evaluate("window.confirm=()=>true")
+    T.locator('.ttabs button[data-t=roster]').click(); time.sleep(0.3); T.locator('.ttabs button[data-t=mail]').click(); time.sleep(0.4)
+    T.locator('[data-merge="03"]').click(); pg.wait_for_timeout(1500)
+    D=pg.evaluate('window.__DB.data')['classes'][code]
+    print('merge: teacher mail', len(D.get('letters',{}).get('00',{})), 'roster03', '03' in D['roster'], 'B sent to', D['sent']['02']['zzt1']['to'], 'mail cards', T.locator('.mailc').count())
     print('A got teacher reply:', pg.frame(url=lambda u:'uid=A' in u).evaluate("Object.values(S.inbox).filter(l=>l.from==='00').length"))
     B.locator('.tabs button[data-tab=map]').click(); time.sleep(0.3); B.locator('.vcard[data-v="01"]').click(); time.sleep(0.4)
     print('B visits A: sealed envs', B.locator('.venv.sealed').count(), 'gifts', B.locator('.vgift').count())
@@ -126,6 +135,9 @@ try:
     print('outside where:', fa.locator('#w3where').inner_text(), 'joy visible:', fa.locator('#w3joy').is_visible())
     pg.screenshot(path='w2_outside.png', clip={'x':1000,'y':0,'width':1000,'height':900})
     fa.keyboard.down('w') if False else None
+    p0=fa.evaluate("S.w3 && S.w3.debugPos ? S.w3.debugPos() : null")
+    fa.locator('body').press('ArrowLeft'); pg.keyboard.down('w'); pg.wait_for_timeout(800); pg.keyboard.up('w')
+    print('keyboard walk moved:', p0, fa.evaluate("S.w3.debugPos()"))
     jb=fa.locator('#w3joy').bounding_box()
     pg.mouse.move(jb['x']+jb['width']/2, jb['y']+jb['height']/2); pg.mouse.down(); pg.mouse.move(jb['x']+jb['width']/2, jb['y']+5, steps=5); pg.wait_for_timeout(2500); pg.mouse.up()
     pg.screenshot(path='w3_walk.png', clip={'x':1000,'y':0,'width':1000,'height':900})

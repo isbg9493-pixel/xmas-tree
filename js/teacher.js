@@ -214,6 +214,7 @@ function renderMail(p) {
   p.innerHTML = '<section class="card"><div class="row between"><h2>💌 선생님께 온 편지 ' + ids.length + '통 <small class="muted">(답장 기다림 ' + todo + ')</small></h2>' +
     '<div class="row"><button class="btn sm" id="mcopy">📋 AI 도우미용 복사</button><button class="btn sm" id="mpaste">📥 초안 한꺼번에 붙여넣기</button>' +
     '<button class="btn sm red" id="msendall">✉️ 채운 답장 모두 보내기</button><button class="btn sm gold" id="mpdf">📕 우편함 PDF</button></div></div>' +
+    mergeBox() +
     '<p class="hint">💡 학생 화면 편지 받는 사람에 <b>🎓 선생님</b>이 생겼어요. 선생님께 온 편지는 이 기기(선생님)만 읽을 수 있어요. 답장은 학생 마을 트리에 <b>금색 봉투</b>로 걸리고, 학생의 선물 PDF에도 들어가요.</p>' +
     (ids.length ? ids.map(function (id, i) {
       var L = T.mail[id], v = T.drafts[id] != null ? T.drafts[id] : (L.re || '');
@@ -231,6 +232,7 @@ function renderMail(p) {
       sendReply(id, txt).then(function () { delete T.drafts[id]; toast(T.mail[id].fn + '에게 답장을 보냈어요 ✉️'); }, function (e) { b.disabled = false; toast('보내지 못했어요: ' + (e.code || e.message)); });
     };
   });
+  p.querySelectorAll('[data-merge]').forEach(function (b) { b.onclick = function () { mergeTeacher(b.dataset.merge); }; });
   $('mcopy').onclick = function () {
     var txt = '아래는 초등학교 5학년 학생들이 크리스마스에 담임 선생님께 쓴 편지입니다. 담임 선생님이 되어 각 학생에게 따뜻한 답장을 써 주세요.\n' +
       '- 편지 내용에 맞춰 구체적으로, 5학년이 읽기 쉬운 다정한 말투(반말 또는 존댓말 중 편한 말투, 학생 이름 부르기)로 3~5문장\n' +
@@ -264,6 +266,50 @@ function renderMail(p) {
       .then(function (pdf) { saveGiftPDF(pdf, (T.meta ? T.meta.name : '') + ' 선생님 우편함.pdf'); }, function () { toast('PDF를 만들지 못했어요.'); });
   };
 }
+/* ── 🔁 명단에 '학생'으로 넣어 둔 선생님 계정 → 진짜 🎓 선생님 집(00)으로 합치기 ──
+ *  그 번호로 온 편지·봉투·선물, 그 번호가 보낸 편지를 모두 00으로 옮기고, 명단에서 그 학생 번호를 뺀다.
+ *  이름에 '선생님'이 들어간 명단만 보여 준다(다른 학생 편지를 실수로 열지 않게). */
+function mergeCands() { return stuNos(T.roster).filter(function (no) { return /선생님|교사|담임/.test(T.roster[no].n); }); }
+function mergeBox() {
+  var c = mergeCands(); if (!c.length) return '';
+  return '<div class="mergebox"><b>🔁 명단에 학생으로 들어 있는 선생님 계정이 있어요</b><p class="muted small">그 계정으로 받은 편지·선물과 보낸 편지를 모두 이 우편함(🎓 선생님 집)으로 옮기고, 명단에서는 뺍니다. 아이들이 그 계정에 쓴 편지도 여기서 읽고 답장할 수 있어요.</p>' +
+    c.map(function (no) { return '<button class="btn sm gold" data-merge="' + no + '">' + Number(no) + '번 ' + esc(T.roster[no].n) + ' → 🎓 선생님으로 바꾸기</button>'; }).join(' ') + '</div>';
+}
+function mergeTeacher(no) {
+  var nm = T.roster[no] ? T.roster[no].n : '';
+  if (!confirm(Number(no) + '번 "' + nm + '" 계정을 🎓 선생님 집으로 합칠까요?\n받은 편지·선물·보낸 편지가 모두 선생님 우편함으로 옮겨지고, 명단에서 ' + Number(no) + '번이 빠져요.\n(그 계정이 올린 작품은 광장 트리에 그대로 남아요)')) return;
+  var P = 'classes/' + T.c + '/', TN = TEACHER_NO;
+  toast('옮기는 중이에요…', 4000);
+  // 1) 이 기기를 그 번호의 기기로 잡아야 그 편지함을 읽을 수 있다
+  FB.set(P + 'claim/' + no, FB.uid)
+    .then(function () { return Promise.all(['letters/', 'sent/', 'mailbox/', 'deliv/'].map(function (k) { return FB.get(P + k + no).catch(function () { return null; }); })); })
+    .then(function (r) {
+      var inbox = r[0] || {}, sent = r[1] || {}, mb = r[2] || {}, dv = r[3] || {};
+      var up = {};
+      // 받은 편지 → 선생님 우편함 / 보낸 아이의 '보낸 편지' 기록도 받는 사람을 선생님으로
+      Object.keys(inbox).forEach(function (id) {
+        var L = inbox[id];
+        up['letters/' + TN + '/' + id] = { from: L.from, fn: L.fn, txt: L.txt, at: L.at || 0, read: !!L.read };
+        if (L.from && L.from !== TN) { up['sent/' + L.from + '/' + id + '/to'] = TN; up['sent/' + L.from + '/' + id + '/tn'] = TEACHER_NAME; }
+      });
+      Object.keys(mb).forEach(function (id) { up['mailbox/' + TN + '/' + id] = mb[id]; });
+      Object.keys(dv).forEach(function (id) { up['deliv/' + TN + '/' + id] = dv[id]; });
+      // 그 계정이 아이들에게 보낸 편지 → 보낸 사람을 🎓 선생님으로 (금색 편지로 보임)
+      Object.keys(sent).forEach(function (id) {
+        var S0 = sent[id]; if (!S0.to || S0.to === TN) return;
+        up['letters/' + S0.to + '/' + id + '/from'] = TN; up['letters/' + S0.to + '/' + id + '/fn'] = TEACHER_NAME;
+      });
+      return FB.update(P, up).then(function () { return Object.keys(inbox).length; });
+    })
+    .then(function (n) {
+      // 2) 옛 번호 자리 정리 (편지함·봉투·선물·비밀번호·명단)
+      var del = {};
+      ['letters/', 'sent/', 'mailbox/', 'deliv/', 'keys/', 'claim/', 'roster/'].forEach(function (k) { del[k + no] = null; });
+      return FB.update(P, del).then(function () { toast('합쳤어요! 편지 ' + n + '통을 우편함으로 옮겼어요 💌', 5000); });
+    })
+    .catch(function (e) { console.warn(e); toast('옮기지 못했어요: ' + (e.code || e.message)); });
+}
+
 /** 답장 보내기: 학생 편지함에 r{id}로 → 봉투 표시 → 원래 편지에 re 기록 */
 function sendReply(id, txt) {
   var L = T.mail[id], P = 'classes/' + T.c + '/', rid = 'r' + id;

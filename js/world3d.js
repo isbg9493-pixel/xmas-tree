@@ -12,7 +12,7 @@
  *  화면 버튼·창(편지 읽기, 올리기 등)은 student.js가 맡고, 이 파일은 cb(콜백)로 알려 주기만 한다.
  */
 import * as THREE from 'three';
-import { buildOutdoor, makeRenderer, makeStar, makeBulbs, makeCanvasTex, roundRect, makeSnow, ROOF, FONT, HOUSE_S, TREE_R } from './plaza3d.js?v=20261210o';
+import { buildOutdoor, makeRenderer, makeStar, makeBulbs, makeCanvasTex, roundRect, makeSnow, ROOF, FONT, HOUSE_S, TREE_R } from './plaza3d.js?v=20261210p';
 
 const EYE = 1.6, SPEED = 7, WORLD_R = 46;
 
@@ -79,7 +79,7 @@ export function createWorld(host, cb) {
     pitch = 0.08;
     $h('w3where').textContent = '❄️ 크리스마스 마을';
     $h('w3exit').classList.add('hidden'); $h('w3joy').classList.remove('hidden');
-    hint('왼쪽 아래 동그라미를 밀어서 걸어요. 화면을 끌면 둘러볼 수 있어요. 가운데 큰 트리가 광장이에요!');
+    hint('왼쪽 아래 동그라미를 밀어서 걸어요(PC는 W·A·S·D, ←→로 돌기, Shift 달리기). 화면을 끌면 둘러볼 수 있어요. 가운데 큰 트리가 광장이에요!');
   }
   /** 광장 트리 앞에 서서 바라보기 (작품을 올린 직후) */
   function showOnTree(face) {
@@ -151,18 +151,26 @@ export function createWorld(host, cb) {
     const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
     joy.x = x; joy.y = y; knob.style.transform = 'translate(' + (x * R0 * 0.55) + 'px,' + (y * R0 * 0.55) + 'px)';
   }
-  const kd = (e) => { keys[e.key.toLowerCase()] = true; }, ku = (e) => { keys[e.key.toLowerCase()] = false; };
-  window.addEventListener('keydown', kd); window.addEventListener('keyup', ku);
+  // ⌨️ PC 키보드: e.code(자판 위치)로 읽는다 — 한글 입력 상태면 e.key가 'ㅈ·ㅁ·ㄴ·ㅇ'이 되어 W·A·S·D가 안 먹던 문제
+  //    W/↑ 앞, S/↓ 뒤, A·D 옆걸음, ←/→·Q/E 몸 돌리기. 편지·글 쓰는 칸에 입력 중이면 무시
+  const typing = (e) => { const t = e.target; return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable); };
+  const KEYMAP = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', KeyD: 'r', ArrowLeft: 'tl', KeyQ: 'tl', ArrowRight: 'tr', KeyE: 'tr', ShiftLeft: 'run', ShiftRight: 'run' };
+  const kd = (e) => { if (typing(e) || !KEYMAP[e.code]) return; keys[KEYMAP[e.code]] = true; if (e.code.indexOf('Arrow') === 0) e.preventDefault(); };
+  const ku = (e) => { if (KEYMAP[e.code]) keys[KEYMAP[e.code]] = false; };
+  const kclear = () => { Object.keys(keys).forEach((k) => { keys[k] = false; }); };
+  window.addEventListener('keydown', kd); window.addEventListener('keyup', ku); window.addEventListener('blur', kclear);
 
   /* ── 걷기 + 부딪힘 ── */
   function walk(dt) {
     let f = -joy.y, s = joy.x;
-    if (keys.w || keys.arrowup) f += 1; if (keys.s || keys.arrowdown) f -= 1;
-    if (keys.a || keys.arrowleft) s -= 1; if (keys.d || keys.arrowright) s += 1;
+    if (keys.f) f += 1; if (keys.b) f -= 1;
+    if (keys.l) s -= 1; if (keys.r) s += 1;
+    if (keys.tl) yaw += dt * 1.9; if (keys.tr) yaw -= dt * 1.9;   // 몸 돌리기
     const l = Math.hypot(f, s); if (l < 0.05) return;
     if (l > 1) { f /= l; s /= l; }
     const fx = -Math.sin(yaw), fz = -Math.cos(yaw);         // 바라보는 방향
-    const nx = pos.x + (fx * f + -fz * s) * SPEED * dt, nz = pos.z + (fz * f + fx * s) * SPEED * dt;
+    const sp = SPEED * (keys.run ? 1.7 : 1);
+    const nx = pos.x + (fx * f + -fz * s) * sp * dt, nz = pos.z + (fz * f + fx * s) * sp * dt;
     const p = new THREE.Vector2(nx, nz);
     // 큰 트리
     if (p.length() < TREE_R + 0.9) p.setLength(TREE_R + 0.9);
@@ -221,9 +229,10 @@ export function createWorld(host, cb) {
 
   return {
     refresh, showOnTree, enterHouse,
+    debugPos() { return [Math.round(pos.x * 10) / 10, Math.round(pos.z * 10) / 10]; },
     /** 시험용: 첫 봉투가 화면 어디(0~1)에 있는지 */
     envPoint() { if (!interior) return null; const m = interior.pickables.find((o) => o.userData.env); if (!m) return null; const v = new THREE.Vector3(); m.getWorldPosition(v); v.project(camera); return { x: (v.x + 1) / 2, y: (1 - v.y) / 2 }; },
-    dispose() { alive = false; window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); if (interior) interior.dispose(); R.dispose(); hud.remove(); }
+    dispose() { alive = false; window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); window.removeEventListener('blur', kclear); if (interior) interior.dispose(); R.dispose(); hud.remove(); }
   };
 }
 
