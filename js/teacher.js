@@ -208,43 +208,63 @@ function renderReports(p) {
  *  같은 편지에 답장을 고쳐 다시 보내면 같은 자리(r{id})를 덮어쓴다. 보낸 답장은 원래 편지의 re 에 남긴다.
  *  [AI 도우미용 복사] → Claude 같은 AI에게 붙여 넣어 답장 초안을 받고 → [초안 한꺼번에 붙여넣기]로 칸을 채운 뒤 직접 읽고 보낸다.
  */
+/** 선생님 우편함을 대화로: 학생 편지(왼쪽) ↔ 선생님 답장(오른쪽, 원래 편지의 re) */
+function mailThreads() {
+  var sent = {};
+  Object.keys(T.mail).forEach(function (id) { var L = T.mail[id]; if (L.re) sent['r' + id] = { to: L.from, tn: L.fn, txt: L.re, at: L.reAt || L.at, rid: id }; });
+  return { threads: buildThreads(T.mail, sent), sent: sent };
+}
 function mailIds() { return Object.keys(T.mail).sort(function (a, b) { return (T.mail[a].at || 0) - (T.mail[b].at || 0); }); }
+/** 답장을 기다리는 대화(마지막이 학생 편지)의 마지막 편지 id 목록 */
+function awaiting() { return mailThreads().threads.filter(function (t) { return !t.last.mine; }).map(function (t) { return t.last.id; }); }
 function renderMail(p) {
-  var ids = mailIds(), todo = ids.filter(function (id) { return !T.mail[id].re; }).length;
-  p.innerHTML = '<section class="card"><div class="row between"><h2>💌 선생님께 온 편지 ' + ids.length + '통 <small class="muted">(답장 기다림 ' + todo + ')</small></h2>' +
+  var mt = mailThreads(), ths = mt.threads.slice().sort(function (a, b) { return (b.last.mine ? 0 : 1) - (a.last.mine ? 0 : 1) || a.first - b.first; });
+  var todo = awaiting().length;
+  p.innerHTML = '<section class="card"><div class="row between"><h2>💌 선생님께 온 편지 ' + mailIds().length + '통 <small class="muted">(답장 기다림 ' + todo + ')</small></h2>' +
     '<div class="row"><button class="btn sm" id="mcopy">📋 AI 도우미용 복사</button><button class="btn sm" id="mpaste">📥 초안 한꺼번에 붙여넣기</button>' +
     '<button class="btn sm red" id="msendall">✉️ 채운 답장 모두 보내기</button><button class="btn sm gold" id="mpdf">📕 우편함 PDF</button></div></div>' +
     mergeBox() +
-    '<p class="hint">💡 학생 화면 편지 받는 사람에 <b>🎓 선생님</b>이 생겼어요. 선생님께 온 편지는 이 기기(선생님)만 읽을 수 있어요. 답장은 학생 마을 트리에 <b>금색 봉투</b>로 걸리고, 학생의 선물 PDF에도 들어가요.</p>' +
-    (ids.length ? ids.map(function (id, i) {
-      var L = T.mail[id], v = T.drafts[id] != null ? T.drafts[id] : (L.re || '');
-      return '<div class="mailc' + (L.re ? ' done' : '') + '"><div class="row between"><b>' + (i + 1) + '. ' + esc(L.fn) + '</b><small class="muted">' + timeAgo(L.at) + (L.re ? ' · ✅ 답장함' : '') + '</small></div>' +
-        '<p class="mtxt">' + esc(L.txt).replace(/\n/g, '<br>') + '</p>' +
-        '<textarea data-re="' + esc(id) + '" rows="4" maxlength="600" placeholder="' + esc(L.fn) + '에게 답장 (600자까지)">' + esc(v) + '</textarea>' +
-        '<div class="row end"><button class="btn sm red" data-send="' + esc(id) + '">' + (L.re ? '답장 고쳐 보내기' : '답장 보내기 ✉️') + '</button></div></div>';
+    '<p class="hint">💡 학생 화면 편지 받는 사람에 <b>🎓 선생님</b>이 생겼어요. 학생 편지는 왼쪽, 선생님 답장은 오른쪽 — 맨 아래 칸에 댓글처럼 답장을 달아요. 답장은 학생 마을 트리에 <b>금색 봉투</b>로 걸리고 학생 선물 PDF에도 들어가요.</p>' +
+    (ths.length ? ths.map(function (t) {
+      var last = t.last, wait = !last.mine;
+      // 답장 칸: 기다리는 대화면 마지막 학생 편지에, 아니면 마지막 학생 편지의 답장을 고치기
+      var target = wait ? last.id : (last.rid || '');
+      var v = T.drafts[target] != null ? T.drafts[target] : (wait ? '' : last.txt);
+      return '<div class="mailc' + (wait ? '' : ' done') + '"><div class="row between"><b>' + esc(t.name) + '</b><small class="muted">' + (wait ? '✉️ 답장 기다림' : '✅ 답장함') + '</small></div>' +
+        '<div class="tthread">' + t.msgs.map(function (m) {
+          return '<div class="tb ' + (m.mine ? 'me' : 'you') + '"><b>' + (m.mine ? '🎓 선생님' : esc(m.name)) + '</b><p>' + esc(m.txt).replace(/\n/g, '<br>') + '</p><small>' + timeAgo(m.at) + '</small></div>';
+        }).join('') + '</div>' +
+        (target ? '<textarea data-re="' + esc(target) + '" rows="3" maxlength="600" placeholder="' + esc(t.name) + '에게 답장 달기 (600자까지)">' + esc(v) + '</textarea>' +
+          '<div class="row end"><button class="btn sm red" data-send="' + esc(target) + '">' + (wait ? '답장 달기 ↩' : '답장 고쳐 보내기') + '</button></div>' : '') + '</div>';
     }).join('') : '<p class="muted">아직 선생님께 온 편지가 없어요.</p>') + '</section>';
+  p.querySelectorAll('[data-merge]').forEach(function (b) { b.onclick = function () { mergeTeacher(b.dataset.merge); }; });
   p.querySelectorAll('[data-re]').forEach(function (t) { t.oninput = function () { T.drafts[t.dataset.re] = t.value; }; });
   p.querySelectorAll('[data-send]').forEach(function (b) {
     b.onclick = function () {
-      var id = b.dataset.send, txt = (T.drafts[id] != null ? T.drafts[id] : (T.mail[id].re || '')).trim();
+      var id = b.dataset.send, ta = p.querySelector('[data-re="' + id + '"]'), txt = (ta ? ta.value : '').trim();
       if (!txt) return toast('답장을 써 주세요.');
       b.disabled = true;
       sendReply(id, txt).then(function () { delete T.drafts[id]; toast(T.mail[id].fn + '에게 답장을 보냈어요 ✉️'); }, function (e) { b.disabled = false; toast('보내지 못했어요: ' + (e.code || e.message)); });
     };
   });
-  p.querySelectorAll('[data-merge]').forEach(function (b) { b.onclick = function () { mergeTeacher(b.dataset.merge); }; });
   $('mcopy').onclick = function () {
+    var ids = awaiting(); if (!ids.length) return toast('답장을 기다리는 편지가 없어요.');
     var txt = '아래는 초등학교 5학년 학생들이 크리스마스에 담임 선생님께 쓴 편지입니다. 담임 선생님이 되어 각 학생에게 따뜻한 답장을 써 주세요.\n' +
-      '- 편지 내용에 맞춰 구체적으로, 5학년이 읽기 쉬운 다정한 말투(반말 또는 존댓말 중 편한 말투, 학생 이름 부르기)로 3~5문장\n' +
+      '- 편지 내용에 맞춰 구체적으로, 5학년이 읽기 쉬운 다정한 말투(학생 이름 부르기)로 3~5문장\n' +
+      '- \'이전 대화\'가 있으면 이어지는 답장이 되게 써 주세요\n' +
       '- 꼭 아래 형식 그대로, 번호마다 한 덩어리로 답해 주세요:\n[1] 답장 내용\n[2] 답장 내용\n\n' +
-      mailIds().map(function (id, i) { var L = T.mail[id]; return '[' + (i + 1) + '] 보낸 학생: ' + L.fn + '\n' + L.txt; }).join('\n\n');
-    navigator.clipboard.writeText(txt).then(function () { toast('편지 ' + mailIds().length + '통을 복사했어요. AI에게 붙여 넣어 답장 초안을 받아 보세요.'); }, function () { toast('복사하지 못했어요.'); });
+      ids.map(function (id, i) {
+        var t = threadOf(mt.threads, id), prev = t.msgs.slice(0, -1);
+        return '[' + (i + 1) + '] 보낸 학생: ' + T.mail[id].fn + '\n' +
+          (prev.length ? '(이전 대화) ' + prev.map(function (m) { return (m.mine ? '선생님: ' : '학생: ') + m.txt; }).join(' / ') + '\n' : '') + T.mail[id].txt;
+      }).join('\n\n');
+    navigator.clipboard.writeText(txt).then(function () { toast('답장 기다리는 편지 ' + ids.length + '통을 복사했어요. AI에게 붙여 넣어 답장 초안을 받아 보세요.'); }, function () { toast('복사하지 못했어요.'); });
   };
   $('mpaste').onclick = function () {
-    modalT('<h3>📥 답장 초안 붙여넣기</h3><p class="muted small">[1] 답장… [2] 답장… 형식의 글을 붙여 넣으면 번호에 맞는 칸이 채워져요. 보내기 전에 꼭 읽어 보고 고쳐 주세요.</p>' +
+    modalT('<h3>📥 답장 초안 붙여넣기</h3><p class="muted small">[1] 답장… [2] 답장… 형식의 글을 붙여 넣으면 번호에 맞는 칸이 채워져요(📋 복사할 때의 번호 순서). 보내기 전에 꼭 읽어 보고 고쳐 주세요.</p>' +
       '<textarea id="pall" rows="12" style="width:100%"></textarea><div class="row end"><button class="btn ghost" data-x>취소</button><button class="btn red" id="pok">칸 채우기</button></div>', function (m) {
       m.querySelector('#pok').onclick = function () {
-        var ids = mailIds(), n = 0;
+        var ids = awaiting(), n = 0;
         m.querySelector('#pall').value.split(/\n?\s*\[(\d+)\]\s*/).forEach(function (part, i, arr) {
           if (i % 2 === 1) { var k = Number(part) - 1, body = (arr[i + 1] || '').trim(); if (ids[k] && body) { T.drafts[ids[k]] = body.slice(0, 600); n++; } }
         });
@@ -253,16 +273,15 @@ function renderMail(p) {
     });
   };
   $('msendall').onclick = function () {
-    var ids = mailIds().filter(function (id) { var d = T.drafts[id]; return d != null && d.trim() && d.trim() !== T.mail[id].re; });
+    var ids = Object.keys(T.drafts).filter(function (id) { var d = T.drafts[id]; return T.mail[id] && d != null && d.trim() && d.trim() !== T.mail[id].re; });
     if (!ids.length) return toast('새로 채운 답장이 없어요.');
     if (!confirm('답장 ' + ids.length + '통을 보낼까요? 모두 읽어 보셨나요?')) return;
     ids.reduce(function (pr, id) { return pr.then(function () { return sendReply(id, T.drafts[id].trim()).then(function () { delete T.drafts[id]; }); }); }, Promise.resolve())
       .then(function () { toast(ids.length + '통을 보냈어요 ✉️'); render(); }, function () { toast('일부를 보내지 못했어요. 다시 눌러 주세요.'); });
   };
   $('mpdf').onclick = function () {
-    var sent = {}; mailIds().forEach(function (id) { var L = T.mail[id]; if (L.re) sent[id] = { to: L.from, tn: L.fn, txt: L.re, at: L.reAt || L.at }; });
     toast('PDF를 만드는 중이에요…', 4000);
-    buildGiftPDF({ teacher: true, cls: T.meta ? T.meta.name : '', who: TEACHER_NAME, items: T.items, inbox: T.mail, sent: sent })
+    buildGiftPDF({ teacher: true, cls: T.meta ? T.meta.name : '', who: TEACHER_NAME, items: T.items, inbox: T.mail, sent: mailThreads().sent })
       .then(function (pdf) { saveGiftPDF(pdf, (T.meta ? T.meta.name : '') + ' 선생님 우편함.pdf'); }, function () { toast('PDF를 만들지 못했어요.'); });
   };
 }
@@ -314,7 +333,7 @@ function mergeTeacher(no) {
 function sendReply(id, txt) {
   var L = T.mail[id], P = 'classes/' + T.c + '/', rid = 'r' + id;
   var up = {};
-  up['letters/' + L.from + '/' + rid] = { from: TEACHER_NO, fn: TEACHER_NAME, txt: txt, at: FB.ts() };
+  up['letters/' + L.from + '/' + rid] = { from: TEACHER_NO, fn: TEACHER_NAME, txt: txt, at: FB.ts(), rid: id };   // rid: 이 편지에 단 답장(대화로 이어짐)
   up['letters/' + TEACHER_NO + '/' + id + '/re'] = txt;
   up['letters/' + TEACHER_NO + '/' + id + '/reAt'] = FB.ts();
   up['letters/' + TEACHER_NO + '/' + id + '/read'] = true;

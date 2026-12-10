@@ -9,8 +9,7 @@
  *    1. 표지: "○○의 크리스마스 선물" + 우리 반 광장 트리 그림(모두 공통)
  *    2. 우리 반 오너먼트 모음 (모두 공통, 한 쪽에 20개씩)
  *    3. 우리 반 카드 모음 (모두 공통)
- *    4. 내가 받은 편지 — 편지지 모양, 한 쪽에 2통. 🎓 선생님 답장은 금색 편지지 + 내가 선생님께 쓴 편지를 위에 함께
- *    5. 내가 보낸 편지 — 한 쪽에 3통
+ *    4. 주고받은 편지 — 대화(편지 → 답장 → 편지 → 답장)마다 묶어, 상대는 왼쪽 · 나는 오른쪽 말풍선 편지지. 🎓 선생님은 금색
  *
  *  만드는 법: 쪽마다 HTML을 화면 밖에 그려 html2canvas로 사진을 찍고 jsPDF로 묶는다.
  *    (jsPDF에 한글 글꼴을 넣으면 파일이 커지고 iPad에서 느려서, 쪽을 그림으로 찍는 방식이 가장 안정적)
@@ -150,7 +149,7 @@
         '<div style="display:flex;justify-content:center;gap:14px;margin-top:30px;font-size:16px;color:#3a3a3a">' +
         '<div style="background:#fff;border-radius:12px;padding:12px 18px;box-shadow:0 2px 6px rgba(0,0,0,.1)">🎄 오너먼트 <b>' + orns.length + '</b></div>' +
         '<div style="background:#fff;border-radius:12px;padding:12px 18px;box-shadow:0 2px 6px rgba(0,0,0,.1)">💌 카드 <b>' + cards.length + '</b></div>' +
-        (o.teacher ? '' : '<div style="background:#fff;border-radius:12px;padding:12px 18px;box-shadow:0 2px 6px rgba(0,0,0,.1)">✉️ 받은 편지 <b>' + inIds.length + '</b></div>') + '</div>',
+        '<div style="background:#fff;border-radius:12px;padding:12px 18px;box-shadow:0 2px 6px rgba(0,0,0,.1)">✉️ 주고받은 편지 <b>' + (inIds.length + sentIds.length) + '</b></div>' + '</div>',
         'linear-gradient(#fff8ec,#ffeef0)'));
 
       // 2. 오너먼트 모음 (20개씩)
@@ -175,37 +174,30 @@
           }).join('') + '</div>'));
       });
 
-      // 4. 받은 편지 (한 쪽에 2통). 선생님 답장(r+원래 id)은 내가 쓴 편지와 짝지어 금색으로
-      var received = inIds.map(function (id) {
-        var L = inbox[id], pair = null;
-        if (!o.teacher && L.from === '00' && id.charAt(0) === 'r' && sent[id.slice(1)]) pair = sent[id.slice(1)];
-        return { id: id, L: L, pair: pair };
+      // 4. 주고받은 편지 — 대화(편지 → 답장 → 편지 → 답장)마다 묶어서, 상대는 왼쪽 · 나는 오른쪽 말풍선 편지지
+      var threads = buildThreads(inbox, sent);
+      var AREA = PH - 112 - 20;            // 쪽 안쪽 높이(위아래 여백 빼고)
+      var cur = '', used = 0, pageNo = 0;
+      function flush() { if (!cur) return; pages.push(page(cur)); cur = ''; used = 0; }
+      function add(html, h) { if (used + h > AREA) flush(); if (!cur) { pageNo++; var hd = head('💌', '주고받은 편지' + (pageNo > 1 ? ' (' + pageNo + ')' : ''), pageNo > 1 ? '' : (o.teacher ? '학생들과 선생님이 나눈 마음' : '친구들·선생님과 나눈 마음')); cur = hd; used = pageNo > 1 ? 120 : 140; } cur += html; used += h; }
+      function estH(txt) { return 78 + String(txt || '').split('\n').reduce(function (n, l) { return n + Math.max(1, Math.ceil(Array.from(l).length / 25)); }, 0) * 30; }
+      threads.forEach(function (t) {
+        var who = t.other === '00' ? '🎓 선생님' : t.name;
+        add('<div style="margin:6px 0 10px;padding:6px 14px;background:#f1f7f3;border-radius:10px;font-size:16px;font-weight:800;color:#1f5c3d">💬 ' + e(o.teacher ? t.name : who) + (o.teacher ? '의 편지와 선생님 답장' : '와(과) 주고받은 편지') + '</div>', 52);
+        t.msgs.forEach(function (m) {
+          var mine = m.mine, tch = (!mine && m.no === '00') || (o.teacher && mine);
+          var paper = tch ? '#fff3cf' : mine ? '#eef7ff' : '#fffefa', line = tch ? '#e9cf88' : mine ? '#d5e6f5' : '#e6dcc4', bd = tch ? '#d4a017' : mine ? '#9cc3e6' : '#e3c9c9';
+          var fromName = mine ? (o.teacher ? '선생님' : o.who) : m.name, toName = mine ? m.name : o.who;
+          var h = estH(m.txt);
+          add('<div style="display:flex;justify-content:' + (mine ? 'flex-end' : 'flex-start') + ';margin-bottom:14px"><div style="width:76%;box-sizing:border-box;position:relative;border-radius:16px;' + (mine ? 'border-top-right-radius:4px;' : 'border-top-left-radius:4px;') +
+            'padding:12px 20px 30px;background-color:' + paper + ';background-image:linear-gradient(' + paper + ' 29px, ' + line + ' 30px);background-size:100% 30px;background-position:0 40px;border:2px solid ' + bd + ';box-shadow:0 2px 6px rgba(0,0,0,.1)">' +
+            '<div style="font-size:14px;font-weight:800;color:' + (tch ? '#9a6b00' : '#1f5c3d') + '">To. ' + e(toName) + (m.rid ? ' <span style="color:#8a7a66;font-weight:600">↩ 답장</span>' : '') + (tch ? ' <span style="float:right">🎓</span>' : '') + '</div>' +
+            '<div style="font-size:17px;line-height:30px;word-break:keep-all;overflow-wrap:anywhere">' + br(m.txt) + '</div>' +
+            '<div style="position:absolute;right:18px;bottom:8px;font-size:14px;font-weight:800;color:#b3261e">From. ' + e(fromName) + ' <span style="color:#8a7a66;font-weight:500;font-size:12px">' + e(dateStr(m.at)) + '</span></div></div></div>', h + 14);
+        });
+        used += 10;
       });
-      // 쪽 나누기: 보통 편지는 한 쪽에 2통, 선생님 답장(내 편지와 짝)은 한 쪽에 하나
-      var groups = [], cur = [];
-      received.forEach(function (r) {
-        if (r.pair) { if (cur.length) groups.push(cur); groups.push([r]); cur = []; return; }
-        cur.push(r); if (cur.length === 2) { groups.push(cur); cur = []; }
-      });
-      if (cur.length) groups.push(cur);
-      groups.forEach(function (group, pi) {
-        pages.push(page(head('✉️', (o.teacher ? '학생들이 보낸 편지' : '내가 받은 편지') + (pi ? ' (' + (pi + 1) + ')' : ''), pi ? '' : (o.teacher ? '선생님께 온 마음' : '친구들과 선생님이 나에게 보낸 마음')) +
-          group.map(function (r) {
-            if (r.pair) {
-              // 내가 선생님께 쓴 편지(작게) + 선생님 답장(금색)
-              return letterBox(r.pair, { h: 300, to: '선생님', from: o.who, fs: 16, ico: '📮', label: '내가 선생님께 쓴 편지' }) +
-                letterBox(r.L, { h: 560, gold: true, label: '선생님의 답장', to: o.who, from: '선생님', fs: 18 });
-            }
-            var gold = r.L.from === '00' && !o.teacher;
-            return letterBox(r.L, { h: 450, gold: gold, label: gold ? '선생님의 편지' : '', to: o.who, from: r.L.fn, ico: ['🎄', '⛄', '🔔', '🦌', '⭐'][Number(r.L.from) % 5 || 0] });
-          }).join('')));
-      });
-
-      // 5. 보낸 편지 (한 쪽에 3통)
-      chunk(sentIds, 3).forEach(function (ids, pi) {
-        pages.push(page(head('📮', (o.teacher ? '선생님이 보낸 답장' : '내가 보낸 편지') + (pi ? ' (' + (pi + 1) + ')' : ''), pi ? '' : '내가 전한 마음도 함께 남겨요') +
-          ids.map(function (id) { var L = sent[id]; return letterBox(L, { h: 296, to: L.tn, from: o.teacher ? '선생님' : o.who, fs: 16, ico: '📮' }); }).join('')));
-      });
+      flush();
 
       // 6. 마지막 쪽
       pages.push(page('<div style="text-align:center;margin-top:300px"><div style="font-size:70px">🎅🎄✨</div>' +

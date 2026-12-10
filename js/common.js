@@ -67,6 +67,23 @@ var TEACHER_NO = '00', TEACHER_NAME = '선생님';
 function stuNos(roster) { return Object.keys(roster || {}).filter(function (no) { return no !== TEACHER_NO; }).sort(); }
 function noLabel(no) { return no === TEACHER_NO ? '🎓' : Number(no) + '.'; }
 
+/** 💬 편지 대화 묶기: 받은 편지(inbox)와 보낸 편지(sent)를 rid(답장한 편지 id)로 이어 '편지 → 답장 → 편지 → 답장' 대화로 만든다.
+ *  - 답장 편지는 rid = 답장한 편지의 id (받은 쪽·보낸 쪽 모두 같은 id로 저장되므로 양쪽에서 이어진다)
+ *  - 선생님 답장 'r'+id 는 rid가 없어도 id 로 이어 준다(예전 데이터)
+ *  반환: [{ root, other(상대 번호), name(상대 이름), msgs:[{id, mine, txt, at, name, no, rid, read}] }] (첫 편지 시각 순) */
+function buildThreads(inbox, sent) {
+  var all = {};
+  Object.keys(inbox || {}).forEach(function (id) { var L = inbox[id]; all[id] = { id: id, mine: false, no: L.from, name: L.fn, txt: L.txt, at: L.at || 0, rid: L.rid || (id.charAt(0) === 'r' && L.from === TEACHER_NO ? id.slice(1) : ''), read: !!L.read }; });
+  Object.keys(sent || {}).forEach(function (id) { var L = sent[id]; if (all[id]) return; all[id] = { id: id, mine: true, no: L.to, name: L.tn, txt: L.txt, at: L.at || 0, rid: L.rid || '' }; });
+  function root(m) { var seen = {}; while (m.rid && all[m.rid] && !seen[m.id]) { seen[m.id] = 1; m = all[m.rid]; } return m.rid && !all[m.rid] ? m.rid : m.id; }
+  var th = {};
+  Object.keys(all).forEach(function (id) { var m = all[id], r = root(m); (th[r] = th[r] || { root: r, other: m.no, name: m.name, msgs: [] }).msgs.push(m); });
+  return Object.keys(th).map(function (k) { var t = th[k]; t.msgs.sort(function (a, b) { return a.at - b.at; }); t.first = t.msgs[0].at; t.last = t.msgs[t.msgs.length - 1]; return t; })
+    .sort(function (a, b) { return a.first - b.first; });
+}
+/** 이 편지가 들어 있는 대화 찾기 */
+function threadOf(threads, id) { for (var i = 0; i < threads.length; i++) if (threads[i].msgs.some(function (m) { return m.id === id; })) return threads[i]; return null; }
+
 var BOARD = { W: 1920, H: 1080 };
 var TREE = (function () {
   var h = BOARD.H * 0.92, w = h * 0.8;

@@ -533,33 +533,63 @@ function writeLetter(to) {
     var bw = badWord(txt); if (bw) return lerr('"' + bw + '" 같은 말이 있어요. 고운 말로 바꿔 주세요.');
     if (!$('reread').checked) return lerr('보내기 전에 한 번 더 읽고, 확인 칸에 체크해 주세요.');
     var btn = $('lsend'); btn.disabled = true;
-    var id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    var up = {};
-    up['letters/' + toNo + '/' + id] = { from: S.me, fn: myName(), txt: txt, at: FB.ts() };
-    up['sent/' + S.me + '/' + id] = { to: toNo, tn: S.roster[toNo].n, txt: txt, at: FB.ts() };
-    FB.update('classes/' + S.c, up)
-      // 봉투 표시는 편지가 저장된 뒤에 (규칙이 '그 편지가 있는지' 확인한다). 내용·보낸 사람은 없다
-      .then(function () { return FB.set('classes/' + S.c + '/mailbox/' + toNo + '/' + id, { at: FB.ts() }).catch(function () {}); })
-      .then(function () { closeModal(); toast(S.roster[toNo].n + ' 마을 트리에 편지가 걸렸어요 💌'); })
-      .catch(function () { btn.disabled = false; toast('보내지 못했어요. 편지 보내기가 닫혔거나 인터넷이 불안정해요.'); });
+    sendLetter(toNo, txt, '').then(function () { closeModal(); toast(S.roster[toNo].n + ' 마을 트리에 편지가 걸렸어요 💌'); },
+      function () { btn.disabled = false; toast('보내지 못했어요. 편지 보내기가 닫혔거나 인터넷이 불안정해요.'); });
   };
 }
+/** 편지 보내기 (rid = 답장하는 편지 id, 새 편지면 '') — letters+sent 한 번에 → 봉투 표시 */
+function sendLetter(toNo, txt, rid) {
+  var id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  var up = {}, L = { from: S.me, fn: myName(), txt: txt, at: FB.ts() }, M = { to: toNo, tn: S.roster[toNo].n, txt: txt, at: FB.ts() };
+  if (rid) { L.rid = rid; M.rid = rid; }
+  up['letters/' + toNo + '/' + id] = L;
+  up['sent/' + S.me + '/' + id] = M;
+  return FB.update('classes/' + S.c, up)
+    // 봉투 표시는 편지가 저장된 뒤에 (규칙이 '그 편지가 있는지' 확인한다). 내용·보낸 사람은 없다
+    .then(function () { return FB.set('classes/' + S.c + '/mailbox/' + toNo + '/' + id, { at: FB.ts() }).catch(function () {}); })
+    .then(function () { return id; });
+}
 
+/** 💬 편지 열기 = 대화 창: 편지 → 답장 → 편지 → 답장 … (상대는 왼쪽, 나는 오른쪽), 맨 아래에 댓글처럼 답장 달기 */
 function readLetter(id) {
-  var L = S.inbox[id]; if (!L) return;
-  if (!L.read) FB.update('classes/' + S.c + '/letters/' + S.me + '/' + id, { read: true }).catch(function () {});
-  var fromT = L.from === TEACHER_NO;
-  modal('<div class="openenv pop"><div class="paper read' + (fromT ? ' teacher' : '') + '">' + (fromT ? '<p class="tlabel">🎓 선생님의 편지</p>' : '') + '<p class="to">To. ' + esc(myName()) + '</p><p class="body">' + esc(L.txt).replace(/\n/g, '<br>') + '</p><p class="from">From. ' + esc(L.fn) + '</p><small class="muted">' + timeAgo(L.at) + '</small></div></div>' +
-    '<div class="row end">' +
-    (fromT ? '' : '<button class="btn ghost sm" id="rep">🚨 선생님께 알리기</button>') +
-    (S.meta && S.meta.letters === true ? '<button class="btn green" id="ans">답장 쓰기</button>' : '') +
-    '<button class="btn" data-close>닫기</button></div>');
-  if ($('ans')) $('ans').onclick = function () { closeModal(); writeLetter(L.from); };
-  if ($('rep')) $('rep').onclick = function () {
-    if (!confirm('이 편지가 속상하거나 불편했나요?\n선생님께 이 편지를 보여 드릴까요?')) return;
-    var rid = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    FB.set('classes/' + S.c + '/reports/' + rid, { to: S.me, tn: myName(), from: L.from, fn: L.fn, txt: L.txt, at: FB.ts(), lat: L.at || 0 })
-      .then(function () { toast('선생님께 알렸어요. 혼자 고민하지 않아도 돼요.'); }, function () { toast('알리지 못했어요. 선생님께 직접 말씀드려 주세요.'); });
+  var T = threadOf(buildThreads(S.inbox, S.sent), id); if (!T) return;
+  // 이 대화에서 내가 받은 편지는 모두 읽음으로
+  T.msgs.forEach(function (m) { if (!m.mine && !m.read) FB.update('classes/' + S.c + '/letters/' + S.me + '/' + m.id, { read: true }).catch(function () {}); });
+  var other = T.other, otherName = S.roster[other] ? S.roster[other].n : T.name, isT = other === TEACHER_NO;
+  modal('<h3>💬 ' + (isT ? '🎓 선생님' : esc(otherName)) + '와(과) 주고받은 편지</h3>' +
+    '<div class="thread" id="thr">' + T.msgs.map(function (m) {
+      return '<div class="bub ' + (m.mine ? 'me' : 'you') + (!m.mine && m.no === TEACHER_NO ? ' tch' : '') + (m.id === id ? ' focus' : '') + '">' +
+        '<div class="bh">' + (m.mine ? 'To. ' + esc(m.name) : 'From. ' + (m.no === TEACHER_NO ? '🎓 ' : '') + esc(m.name)) + (m.rid ? ' <i>↩ 답장</i>' : '') + '</div>' +
+        '<p>' + esc(m.txt).replace(/\n/g, '<br>') + '</p><small>' + timeAgo(m.at) +
+        (!m.mine && m.no !== TEACHER_NO ? ' · <button class="lnk" data-rep="' + esc(m.id) + '">🚨 선생님께 알리기</button>' : '') + '</small></div>';
+    }).join('') + '</div>' +
+    (lettersOn() ? '<div class="reply"><textarea id="rtxt" maxlength="300" rows="3" placeholder="' + esc(otherName) + '에게 답장 달기 (300자까지)"></textarea>' +
+      '<label class="tog chk small"><input type="checkbox" id="rre"> 친구 기분을 상하게 하는 말이 없는지 다시 읽었어요.</label><p class="err hidden" id="rerr"></p>' +
+      '<div class="row end"><button class="btn" data-close>닫기</button><button class="btn red" id="rsend">답장 달기 ↩</button></div></div>'
+      : '<p class="muted small">지금은 선생님이 편지 보내기를 닫아 두었어요.</p><div class="row end"><button class="btn" data-close>닫기</button></div>'));
+  var thr = $('thr'); thr.scrollTop = thr.scrollHeight;
+  thr.querySelectorAll('[data-rep]').forEach(function (b) {
+    b.onclick = function () {
+      var L = S.inbox[b.dataset.rep]; if (!L) return;
+      if (!confirm('이 편지가 속상하거나 불편했나요?\n선생님께 이 편지를 보여 드릴까요?')) return;
+      var rid = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      FB.set('classes/' + S.c + '/reports/' + rid, { to: S.me, tn: myName(), from: L.from, fn: L.fn, txt: L.txt, at: FB.ts(), lat: L.at || 0 })
+        .then(function () { toast('선생님께 알렸어요. 혼자 고민하지 않아도 돼요.'); }, function () { toast('알리지 못했어요. 선생님께 직접 말씀드려 주세요.'); });
+    };
+  });
+  if (!$('rsend')) return;
+  var rerr = function (m) { var e = $('rerr'); e.textContent = m; e.classList.toggle('hidden', !m); };
+  $('rtxt').oninput = function () { var bw = badWord(this.value); rerr(bw ? '"' + bw + '" 같은 말은 친구 기분을 상하게 할 수 있어요.' : ''); };
+  $('rsend').onclick = function () {
+    var txt = $('rtxt').value.trim();
+    if (!txt) return toast('답장을 써 주세요.');
+    var bw = badWord(txt); if (bw) return rerr('"' + bw + '" 같은 말이 있어요. 고운 말로 바꿔 주세요.');
+    if (!$('rre').checked) return rerr('보내기 전에 한 번 더 읽고, 확인 칸에 체크해 주세요.');
+    if (!S.roster[other]) return toast('받을 사람이 명단에 없어요.');
+    var btn = $('rsend'); btn.disabled = true;
+    // 대화의 마지막 편지에 답장으로 이어 붙인다
+    sendLetter(other, txt, T.last.id).then(function (nid) { toast('답장을 달았어요 ↩'); setTimeout(function () { readLetter(nid); }, 300); },
+      function () { btn.disabled = false; toast('보내지 못했어요. 편지 보내기가 닫혔거나 인터넷이 불안정해요.'); });
   };
 }
 
@@ -574,7 +604,7 @@ function openWorld() {
   var wrap = document.createElement('div'); wrap.className = 'w3wrap'; wrap.id = 'w3wrap';
   wrap.innerHTML = '<p class="w3load" id="w3load">🎄 크리스마스 마을로 가는 중…</p>';
   document.body.appendChild(wrap);
-  Promise.all([import(new URL('js/world3d.js?v=20261210p', location.href).href), import(new URL('js/plaza3d.js?v=20261210p', location.href).href)]).then(function (mods) {
+  Promise.all([import(new URL('js/world3d.js?v=20261210q', location.href).href), import(new URL('js/plaza3d.js?v=20261210q', location.href).href)]).then(function (mods) {
     if (!$('w3wrap')) return;
     if (!mods[1].webglOK()) throw new Error('NO_WEBGL');
     S.w3 = mods[0].createWorld(wrap, {

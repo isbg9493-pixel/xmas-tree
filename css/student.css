@@ -153,3 +153,15 @@ body{background:linear-gradient(180deg,#e7f1ea 0%,#f6f9f7 60%)}
 .paper.read.teacher{background-color:#fff3cf;border-color:#d4a017}
 .paper .tlabel{margin:0 0 4px;font-weight:900;color:#9a6b00}
 .pdfwait{text-align:center;padding:10px 6px}.pdfwait .big{font-size:56px}
+
+/* 💬 편지 대화: 상대 왼쪽 · 나 오른쪽 */
+.thread{max-height:56vh;overflow:auto;display:flex;flex-direction:column;gap:12px;padding:6px 2px 10px}
+.bub{max-width:80%;border-radius:16px;padding:10px 14px;box-shadow:0 2px 8px rgba(0,0,0,.08);background:#fffdf6 repeating-linear-gradient(180deg,transparent 0 29px,#efe6cf 29px 30px);border:1px solid #eadfc4}
+.bub.you{align-self:flex-start;border-top-left-radius:4px}
+.bub.me{align-self:flex-end;border-top-right-radius:4px;background-color:#eef7ff;background-image:repeating-linear-gradient(180deg,transparent 0 29px,#d5e6f5 29px 30px);border-color:#c9ddef;text-align:right}
+.bub.tch{background-color:#fff3cf;border-color:#d4a017}
+.bub.focus{outline:3px solid rgba(200,16,46,.35)}
+.bub .bh{font-weight:800;color:var(--red2);font-size:14px}.bub .bh i{font-style:normal;color:#7a7a7a;font-weight:600}
+.bub p{margin:4px 0;font-size:17px;line-height:30px;text-align:left;word-break:break-all}
+.bub small{color:#8a8a8a;font-size:12px}.lnk{border:0;background:none;color:#b3261e;font-size:12px;padding:0;cursor:pointer}
+.reply{border-top:1px dashed #ddd;padding-top:10px;margin-top:4px}.reply textarea{width:100%;box-sizing:border-box;border-radius:12px;border:1px solid #d9cbb2;padding:10px;font:inherit;font-size:16px}

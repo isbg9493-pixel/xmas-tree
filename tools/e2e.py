@@ -87,11 +87,19 @@ try:
     print('B reading A inbox:', ok)
     # report
     pg.frame(url=lambda u:'uid=A' in u).evaluate("window.confirm=()=>true")
-    A.locator('#rep').click(); time.sleep(0.6)
+    A.locator('[data-rep]').first.click(); time.sleep(0.6)
+    # 💬 댓글처럼 답장: A가 B 편지에 답장 → B가 열면 대화 2개(왼쪽 B편지가 아니라 B 입장에선 오른쪽=내 편지, 왼쪽=A 답장)
+    A.locator('#rtxt').fill('준호야 나도 고마워! 새해에도 잘 지내자.'); A.locator('#rre').check(); A.locator('#rsend').click(); time.sleep(1)
+    print('A thread bubbles', A.locator('.thread .bub').count(), 'me', A.locator('.thread .bub.me').count())
+    A.locator('.x').click(); time.sleep(0.2)
+    bfr=pg.frame(url=lambda u:'uid=B' in u); nid=bfr.evaluate("Object.keys(S.inbox)[0]"); bfr.evaluate(f"readLetter('{nid}')"); time.sleep(0.5)
+    print('B thread: you', B.locator('.thread .bub.you').count(), 'me', B.locator('.thread .bub.me').count())
+    pg.screenshot(path='s4b_thread.png', clip={'x':1000,'y':904,'width':1000,'height':900})
+    B.locator('.x').click(); time.sleep(0.2)
     time.sleep(3)
     pg.screenshot(path='s5_tv.png', clip={'x':1000,'y':904,'width':1000,'height':600})
     pg.frame_locator('#v').locator('#bMap').dispatch_event('click'); time.sleep(0.6); pg.screenshot(path='s5c_tvmap.png', clip={'x':1000,'y':904,'width':1000,'height':600})
-    A.locator('.x').click()
+    if A.locator('.x').count(): A.locator('.x').click()
     # 🎓 A → 선생님 편지, 선생님 답장
     A.locator('.tabs button[data-tab=home]').click(); time.sleep(0.3); A.locator('#write').click(); A.locator('#to').select_option('00')
     A.locator('#ltxt').fill('선생님 1년 동안 재미있게 가르쳐 주셔서 감사합니다! 3D 마을 최고예요.'); A.locator('#reread').check(); A.locator('#lsend').click(); time.sleep(0.8)
@@ -173,7 +181,7 @@ try:
     # 봉투 누르기: 화면 가운데 위쪽(트리) 여러 곳을 눌러 편지 창이 뜨는지
     cv=fa.locator('#w3wrap canvas').bounding_box(); ep=fa.evaluate("S.w3.envPoint()"); print('env point', ep)
     pg.mouse.click(cv['x']+cv['width']*ep['x'], cv['y']+cv['height']*ep['y']); pg.wait_for_timeout(600)
-    opened=fa.locator('#rep').count()>0
+    opened=fa.locator('.thread').count()>0
     print('envelope opened letter:', opened)
     pg.screenshot(path='w5_letter.png', clip={'x':1000,'y':0,'width':1000,'height':900})
     fa.locator('#modal [data-close]').last.click(); pg.wait_for_timeout(300)
