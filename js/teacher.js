@@ -367,12 +367,15 @@ function renderSet(p) {
     '<p><b>👪 학부모 감상 페이지</b> <span class="muted small">보기만 할 수 있어요. 편지는 내용·봉투 수·도착 소식까지 하나도 안 나와요.</span></p>' +
     '<div class="row"><a class="btn" href="' + esc(par) + '" target="_blank">👀 미리 보기</a><button class="btn sm" id="cpP">주소 복사</button><button class="btn sm ghost" id="cpPn">이름 숨긴 주소 복사</button></div>' +
     '<p class="muted small">이름 숨긴 주소는 작품·카드·집 이름이 \'3번\'처럼 번호로 나와요. 주소를 아는 사람은 누구나 볼 수 있으니 알림장·학급 밴드 등 학부모님께만 보내 주세요.</p>' +
+    '<p><b>🤝 다른 선생님께 공유</b> <span class="muted small">앱 소개·사용법과 각자 Firebase 연결 방법이 들어 있어요. (우리 반 데이터는 공유되지 않아요)</span></p>' +
+    '<div class="row"><a class="btn" href="' + esc(baseURL() + 'setup.html#guide') + '" target="_blank">📖 안내 페이지 보기</a><button class="btn sm" id="cpG">안내 주소 복사</button></div>' +
     '<h3 class="danger">학급 지우기</h3><p class="muted small">명단·작품·편지가 모두 지워져요. 되돌릴 수 없어요.</p><button class="btn ghost sm" id="del">이 학급 지우기</button></section></div>';
   try { new QRCode($('qr'), { text: stu, width: 150, height: 150, correctLevel: QRCode.CorrectLevel.M }); } catch (e) {}
   p.querySelectorAll('[data-tog]').forEach(function (i) { i.onchange = function () { FB.set('classes/' + T.c + '/meta/' + i.dataset.tog, i.checked); }; });
   p.querySelectorAll('[data-lim]').forEach(function (i) { i.onchange = function () { var v = Math.max(0, Math.min(9, Number(i.value) || 0)); FB.set('classes/' + T.c + '/meta/lim/' + i.dataset.lim, v); }; });
   $('cpS').onclick = function () { navigator.clipboard.writeText(stu).then(function () { toast('학생 주소를 복사했어요.'); }); };
   $('cpT').onclick = function () { navigator.clipboard.writeText(tv).then(function () { toast('TV 주소를 복사했어요.'); }); };
+  $('cpG').onclick = function () { navigator.clipboard.writeText(baseURL() + 'setup.html#guide').then(function () { toast('다른 선생님용 안내 주소를 복사했어요.'); }); };
   $('cpP').onclick = function () { navigator.clipboard.writeText(par).then(function () { toast('학부모 감상 주소를 복사했어요.'); }); };
   $('cpPn').onclick = function () { navigator.clipboard.writeText(parNo).then(function () { toast('이름 숨긴 감상 주소를 복사했어요.'); }); };
   $('del').onclick = function () {

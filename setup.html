@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#17402f">
-<title>우리 반 크리스마스트리 · 우리 학교 연결하기</title>
+<title>우리 반 크리스마스트리 · 선생님 안내 · 우리 학교 연결하기</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎄</text></svg>">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-<link rel="stylesheet" href="css/base.css?v=20261210t">
-<link rel="stylesheet" href="css/setup.css?v=20261210t">
+<link rel="stylesheet" href="css/base.css?v=20261210v">
+<link rel="stylesheet" href="css/setup.css?v=20261210v">
 </head>
 <!-- 다른 학교 선생님용 설정 안내: 각 선생님의 Firebase에 연결해 우리 반 기록은 그 선생님 Firebase에만 저장된다 -->
 <body>
@@ -16,8 +16,8 @@
 <main class="s-wrap">
   <header class="s-head">
     <div class="s-ico">🎄</div>
-    <p class="s-tag">다른 학교 선생님용</p>
-    <h1>우리 반 크리스마스트리<br><span>우리 학교에 연결하기</span></h1>
+    <p class="s-tag">다른 선생님 공유용 안내</p>
+    <h1>우리 반 크리스마스트리<br><span>함께 쓰는 법 · 우리 학교 연결하기</span></h1>
     <p class="s-lead">학생이 키노트로 그린 오너먼트·선물·카드를 올리면 교실 TV의 큰 트리에 실시간으로 걸리고, 친구끼리 <b>나만 볼 수 있는 편지</b>도 주고받는 웹앱이에요. 선생님의 <b>Firebase(구글의 무료 실시간 저장소)</b>에 연결하면 우리 반 작품과 편지는 선생님 계정에만 저장돼요. 설치 없이 브라우저에서 10분이면 끝나요.</p>
     <ul class="s-facts">
       <li><span aria-hidden="true">💰</span><b>무료</b> Spark 요금제로 충분해요</li>
@@ -26,6 +26,80 @@
     </ul>
   </header>
 
+  <!-- 탭: 📖 앱 소개·사용법 / 🔥 Firebase 연결 (주소 끝 #guide · #connect 로 바로 열기) -->
+  <nav class="s-tabs" role="tablist">
+    <button type="button" role="tab" data-tab="guide" class="on">📖 앱 소개·사용법</button>
+    <button type="button" role="tab" data-tab="connect">🔥 Firebase 연결하기</button>
+  </nav>
+
+  <section id="tab-guide" class="s-guide">
+    <div class="card">
+      <h2 class="g-h">🎄 어떤 수업인가요?</h2>
+      <p>12월 한 달 동안 아이들이 <b>키노트로 그린 오너먼트·받고 싶은 선물</b>을 PNG로 올리면, 교실 TV의 <b>3D 크리스마스 광장 트리</b>에 실시간으로 걸려요. 광장 둘레에는 아이마다 <b>자기 집</b>이 있어서, 친구 집에 1인칭으로 걸어가 <b>편지와 선물</b>을 주고받아요.</p>
+      <div class="g-flow"><span>✏️ 키노트로 그리기</span><i>→</i><span>📷 PNG 저장</span><i>→</i><span>📱 웹앱에 올리기</span><i>→</i><span>📺 TV 트리에 반짝!</span></div>
+      <p class="hint">"그리기는 키노트, 걸기는 웹앱" — 미술(디지털 드로잉) + 국어(편지·고운 말) + 정보통신윤리(예절·개인정보)를 함께 다뤄요.</p>
+    </div>
+
+    <div class="card">
+      <h2 class="g-h">✨ 할 수 있는 것</h2>
+      <div class="g-grid">
+        <div class="g-item"><b>🎄 오너먼트·🎁 선물·⭐ 스티커</b><p>그림만 고르면 트리 둘레 빈 곳에 <b>자동으로 겹치지 않게</b> 걸려요. 흰 배경은 자동으로 지워져요.</p></div>
+        <div class="g-item"><b>💌 카드</b><p>우리 반 모두에게 하는 말. 광장 트리 옆에 겹치지 않게 정리되고 TV 양옆 '카드 벽'에 떠요.</p></div>
+        <div class="g-item"><b>✉️ 비밀 편지</b><p>한 친구에게만. <b>받는 사람만</b> 열 수 있어요. 고운 말 점검 + '다시 읽었어요' 확인 후 보내요. 편지 아래에 댓글처럼 답장을 달아 대화로 이어져요.</p></div>
+        <div class="g-item"><b>🏡 내 집 (3D)</b><p>거실 트리에 받은 편지 봉투·내 오너먼트, 트리 아래 받은 선물. 밖으로 나가 1인칭으로 걸어서 친구 집·광장에 가요.</p></div>
+        <div class="g-item"><b>🎓 선생님 집·우편함</b><p>아이들이 선생님께도 편지를 써요. 우편함에서 답장하면 아이 집 트리에 <b>금색 봉투</b>로 걸려요. AI 답장 초안 도우미도 있어요.</p></div>
+        <div class="g-item"><b>📕 크리스마스 선물 PDF</b><p>3D 광장 사진 표지 + 우리 반 오너먼트·카드 + <b>내가 주고받은 편지</b>(편지↔답장 말풍선)를 한 권으로.</p></div>
+        <div class="g-item"><b>👪 학부모 감상 페이지</b><p>보기 전용 주소. 편지는 내용·개수 모두 안 나와요. 이름을 번호로 가린 주소도 있어요.</p></div>
+        <div class="g-item"><b>✏️ 고치기·빼기</b><p>잘못 올린 작품은 아이가 직접 고치거나 뺄 수 있어요(선생님이 숨긴 작품은 빼기만).</p></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 class="g-h">🧑‍🏫 선생님 준비 (처음 한 번, 약 15분)</h2>
+      <ol class="g-ol">
+        <li><b>Firebase 연결</b> — 위의 <a href="#connect" data-go="connect">🔥 Firebase 연결하기</a> 탭을 따라 하면 선생님 전용 주소가 나와요. (무료)</li>
+        <li><b>선생님 화면</b>에서 교사 비밀번호 정하기 → <b>학급 만들기</b>(학급 코드 4자리가 생겨요)</li>
+        <li><b>👥 명단</b>에 이름을 한 줄에 한 명씩 붙여 넣고 저장 (번호 순서대로)</li>
+        <li><b>⚙️ 설정·주소</b>에서 <b>작품 제출 열기 · 편지 보내기 켜기</b>, 학생 QR과 TV 주소 확인</li>
+        <li>교실 TV(전자칠판)에서 <b>📺 TV 트리 열기</b> → 전체 화면</li>
+      </ol>
+      <p class="s-tip">💡 학생 비밀번호는 선생님이 만들지 않아요. 아이가 처음 들어올 때 <b>4자리를 스스로 정해요</b>. 잊어버리면 명단에서 [초기화].</p>
+    </div>
+
+    <div class="card">
+      <h2 class="g-h">📅 수업 흐름 예시 (3~4차시)</h2>
+      <div class="g-time">
+        <div><em>1차시</em><p>오너먼트 뜻·유래 알아보기 → 키노트에서 도안 따라 <b>펜으로 선 따기 → 페인트로 채색</b> → <b>내보내기 → 이미지 → PNG</b>로 사진에 저장</p></div>
+        <div><em>2차시</em><p>QR로 들어가 비밀번호 정하기 → 🎨 작품 올리기(오너먼트 2~3개, 받고 싶은 선물) → TV에서 함께 감상</p></div>
+        <div><em>3차시</em><p>편지 예절 이야기 → 카드(반 전체) · 편지(한 친구) 쓰기 → 친구 집에 걸어가 선물 배달</p></div>
+        <div><em>마무리</em><p>선생님 답장 보내기 → 아이마다 <b>📕 선물 PDF</b> 만들기 → 학부모 감상 주소 안내</p></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 class="g-h">🔒 개인정보·안전</h2>
+      <ul class="g-ul">
+        <li>모든 기록(명단 이름·그림·카드·편지)은 <b>선생님 Firebase에만</b> 저장돼요. 아이 구글 계정은 받지 않아요(익명 로그인).</li>
+        <li>친구 사이 편지는 <b>받는 아이 기기만</b> 읽을 수 있어요. TV·학부모 페이지에는 절대 나오지 않아요.</li>
+        <li>속상한 편지는 아이가 <b>🚨 선생님께 알리기</b>로 보여 줄 수 있어요(신고 탭).</li>
+        <li>학부모 감상 주소는 아는 사람 누구나 볼 수 있으니 알림장·밴드처럼 학부모만 보는 곳에 올려 주세요.</li>
+        <li>프로젝트가 끝나면 ⚙️ 설정 → <b>이 학급 지우기</b>로 한 번에 지울 수 있어요.</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2 class="g-h">❓ 자주 묻는 것</h2>
+      <details><summary>처음인데 "비밀번호가 맞지 않아요"가 떠요</summary><p>친구가 이름을 잘못 눌러 먼저 정했거나, 정하다가 끊긴 경우예요. 명단 탭의 <b>[초기화]</b> 또는 <b>[아직인 학생 모두 초기화]</b>를 눌러 주세요.</p></details>
+      <details><summary>아이패드가 느려요 / 3D가 안 떠요</summary><p>아이 화면 위의 <b>📋 2D 화면</b>을 누르면 가벼운 2D로 바뀌고 그 기기는 계속 2D로 열려요. 기능은 똑같아요.</p></details>
+      <details><summary>PC에서 3D로 걸어 다닐 수 있나요?</summary><p>W·A·S·D(또는 방향키)로 걷고, ←·→로 돌고, Shift로 달려요. 아이패드는 왼쪽 아래 동그라미를 밀어요.</p></details>
+      <details><summary>선물 PDF는 선생님이 한꺼번에 뽑을 수 있나요?</summary><p>편지는 받은 아이만 읽을 수 있어서 <b>각자 자기 아이패드에서</b> [📕 선물 PDF]를 눌러 만들어요. 다 주고받기 전엔 설정에서 PDF를 꺼 두세요.</p></details>
+      <details><summary>규칙(보안 규칙)을 다시 넣으라는데요?</summary><p>앱이 업데이트되면 보안 규칙이 바뀔 수 있어요. <a href="#connect" data-go="connect">🔥 연결하기</a> 4단계의 [보안 규칙 복사] → Firebase 콘솔 규칙 탭에 붙여 넣고 게시하면 돼요.</p></details>
+    </div>
+
+    <div class="g-cta"><button class="btn red big" type="button" data-go="connect">🔥 이제 우리 학교 Firebase 연결하기 →</button></div>
+  </section>
+
+  <section id="tab-connect" hidden>
   <ol class="s-steps">
     <li class="card">
       <h2><em>1</em> Firebase 프로젝트 만들기 <small>약 2분</small></h2>
@@ -79,12 +153,29 @@
       <p class="hint">비밀번호는 Firebase 안에 아무도 읽을 수 없게 저장돼요. 잊어버리면 Firebase 콘솔 → Realtime Database → 데이터에서 <code>secret</code> 항목을 지우고 다시 정하면 돼요.</p>
     </li>
   </ol>
+  </section>
   <footer class="s-foot hint">우리 반 크리스마스트리 · 작품과 편지는 선생님 Firebase에만 저장돼요.</footer>
 </main>
 <div id="toast" class="toast hidden"></div>
 <script>window.NO_FB_BOOT = true;</script>
-<script src="js/config.js?v=20261210t"></script>
-<script src="js/common.js?v=20261210t"></script>
-<script type="module" src="js/setup.js?v=20261210t"></script>
+<script src="js/config.js?v=20261210v"></script>
+<script src="js/common.js?v=20261210v"></script>
+<script>
+/* 탭 바꾸기 — #guide(기본) / #connect */
+(function () {
+  function go(t) {
+    document.querySelectorAll('.s-tabs [data-tab]').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === t); b.setAttribute('aria-selected', b.dataset.tab === t); });
+    document.getElementById('tab-guide').hidden = t !== 'guide';
+    document.getElementById('tab-connect').hidden = t !== 'connect';
+    if (location.hash !== '#' + t) history.replaceState(null, '', '#' + t);
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-tab],[data-go]'); if (!b) return;
+    e.preventDefault(); go(b.dataset.tab || b.dataset.go); window.scrollTo({ top: document.querySelector('.s-tabs').offsetTop - 8, behavior: 'smooth' });
+  });
+  go(location.hash === '#connect' ? 'connect' : 'guide');
+})();
+</script>
+<script type="module" src="js/setup.js?v=20261210v"></script>
 </body>
 </html>

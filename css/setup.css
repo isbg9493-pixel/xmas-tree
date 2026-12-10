@@ -29,3 +29,24 @@ body{overflow:auto}
 .s-result .ng{background:#fdeaea;border:2px solid var(--bad)}
 .s-result .link{word-break:break-all;background:#eef3ef;border-radius:10px;padding:8px 10px;font-size:14px;font-weight:700}
 .s-foot{text-align:center;padding-top:8px}
+
+/* 📖 안내 탭 */
+.s-tabs{position:sticky;top:0;z-index:5;display:flex;gap:8px;background:var(--bg,#f4f1e8);padding:10px 0}
+.s-tabs button{flex:1;border:2px solid var(--line);background:#fff;border-radius:999px;padding:12px 10px;font:inherit;font-weight:900;font-size:16px;color:var(--green);cursor:pointer}
+.s-tabs button.on{background:var(--green);border-color:var(--green);color:#fff}
+.s-guide{display:flex;flex-direction:column;gap:14px}
+.g-h{margin:0;font-size:clamp(20px,4.4vw,24px);color:var(--green)}
+.g-flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;font-weight:800}
+.g-flow span{background:#eef6f0;border-radius:999px;padding:8px 12px}.g-flow i{font-style:normal;color:var(--red)}
+.g-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.g-item{background:#fffdf7;border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.g-item b{color:var(--red)}.g-item p{margin:6px 0 0;font-size:15px;line-height:1.6}
+.g-ol,.g-ul{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:8px;line-height:1.65}
+.g-ol a,.g-guide a,.s-guide a{color:var(--red);font-weight:900}
+.g-time{display:grid;gap:8px}
+.g-time div{display:flex;gap:12px;align-items:baseline;background:#fffdf7;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.g-time em{font-style:normal;font-weight:900;color:#fff;background:var(--red);border-radius:999px;padding:2px 10px;white-space:nowrap}
+.g-time p{margin:0}
+details{border-top:1px dashed var(--line);padding:10px 0}details summary{font-weight:800;cursor:pointer}details p{margin:8px 0 0}
+.g-cta{display:flex;justify-content:center;padding:6px 0}
+.s-guide[hidden],[hidden]{display:none!important}
