@@ -139,6 +139,46 @@ function cardSlots(items) {
   });
   return out;
 }
+/** 🎄 오너먼트 자동 배치(2D 판): 트리 삼각형 안 후보점 중에서, 이미 걸린 오너먼트와 '가장 먼' 곳을
+ *  올린 순서대로 하나씩 고른다(가장 먼 점 고르기). 앞사람 자리는 그대로라 새 작품이 와도 덜 흔들린다. */
+var _ornCand2D = null;
+function ornSlots2D(items) {
+  if (!_ornCand2D) {
+    _ornCand2D = [];
+    for (var y = 0.17; y <= 0.8; y += 0.022) for (var x = 0.3; x <= 0.7; x += 0.012) if (!zoneOK('orn', x, y)) {
+      // 가장자리에서 조금 안쪽만 (그림이 트리 밖으로 삐져나가지 않게)
+      var p = toTreeXY(x, y), half = (p.iy - 180) / (900 - 180) * 380 * 0.9;
+      if (Math.abs(p.ix - 400) <= half - 22 && p.iy >= 240 && p.iy <= 840) _ornCand2D.push({ x: x, y: y });
+    }
+  }
+  return farthestPick(items, _ornCand2D, function (a, b) { var dx = (a.x - b.x) * 16, dy = (a.y - b.y) * 9; return dx * dx + dy * dy; }, { x: 0.5, y: 0.55 });
+}
+/** 공통: 올린 순서대로 후보점 중 '이미 고른 점들과 가장 먼 점'을 하나씩 고른다 (첫 개는 start에 가장 가까운 점) */
+function farthestPick(items, cand, dist, start) {
+  var ids = Object.keys(items || {}).filter(function (id) { var it = items[id]; return it && it.t === 'orn' && !it.hid; })
+    .sort(function (a, b) { return (items[a].at || 0) - (items[b].at || 0) || (a < b ? -1 : 1); });
+  var out = {}, best = cand.map(function () { return Infinity; });
+  ids.forEach(function (id, n) {
+    var bi = 0, bv = -Infinity;
+    for (var i = 0; i < cand.length; i++) {
+      var v = n === 0 ? -dist(cand[i], start) : best[i];
+      if (v > bv + 1e-9) { bv = v; bi = i; }
+    }
+    var c = cand[bi]; out[id] = c;
+    for (var j = 0; j < cand.length; j++) { var d = dist(cand[j], c); if (d < best[j]) best[j] = d; }
+  });
+  return out;
+}
+/** 판(.layer) 안의 카드·오너먼트를 자동 자리로 옮긴다 */
+function layoutBoard(layer, items) {
+  layoutCards(layer, items);
+  if (!layer) return;
+  var sl = ornSlots2D(items);
+  layer.querySelectorAll('.it-orn[data-id]').forEach(function (el) {
+    var p = sl[el.getAttribute('data-id')]; if (!p) return;
+    el.style.left = (p.x * 100) + '%'; el.style.top = (p.y * 100) + '%';
+  });
+}
 /** 판(.layer) 안의 카드 요소들을 cardSlots 자리로 옮긴다 */
 function layoutCards(layer, items) {
   if (!layer) return;

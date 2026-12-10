@@ -85,7 +85,7 @@ function sync() {
   });
   if (V.p3) { V.p3.setItems(V.items, { animate: !V.first }); renderCardWall(); }
   if (V.first) { V.first = false; reorder(); }
-  layoutCards(layer, V.items);
+  layoutBoard(layer, V.items);
   count();
   pump();
 }
@@ -102,7 +102,7 @@ function pump() {
   V.busy = true;
   var layer = $('board').querySelector('.layer');
   layer.insertAdjacentHTML('beforeend', itemHTML(id, it, { name: true, cls: 'arrive arrive-' + it.t }));
-  reorder(); layoutCards(layer, V.items);
+  reorder(); layoutBoard(layer, V.items);
   sparkle(it);
   SFX.chime();
   banner(it);

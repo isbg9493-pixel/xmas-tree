@@ -168,6 +168,20 @@ export function placeFor(it) {
   const ang = (it.x - 0.5) * 2.6, r = 9 + (it.x * 7 % 2); return new THREE.Vector3(Math.sin(ang) * r, 5 + (1 - it.y) * 9, Math.cos(ang) * r);
 }
 
+/** 오너먼트 후보점: 원뿔 겉면을 약 0.42 간격으로 고르게 (높이마다 둘레 길이에 맞춰 개수) — 한 번만 만든다 */
+let _ornCand3D = null;
+const ORN_START = new THREE.Vector3(0, 6, 4);
+function ornCandidates3D() {
+  if (_ornCand3D) return _ornCand3D;
+  _ornCand3D = [];
+  let row = 0;
+  for (let h = TREE_BASE + 0.9; h <= TREE_H - 1.4; h += 0.42, row++) {
+    const r = coneR(h + 0.5) + 0.55, n = Math.max(6, Math.round(Math.PI * 2 * r / 0.42));
+    for (let k = 0; k < n; k++) { const a = (k + (row % 2) * 0.5) / n * Math.PI * 2; _ornCand3D.push(new THREE.Vector3(Math.sin(a) * r, h, Math.cos(a) * r)); }
+  }
+  return _ornCand3D;
+}
+
 function makeItemLayer(scene, opt) {
   const map = new Map();
   const loader = new THREE.TextureLoader();
@@ -229,6 +243,22 @@ function makeItemLayer(scene, opt) {
         map.set(id, rec); added.push(id);
       });
       for (const [id, rec] of map) if (!keep.has(id)) { scene.remove(rec.obj); map.delete(id); }
+      // 🎄 오너먼트 자동 배치: 원뿔 겉면 후보점 중 이미 걸린 것과 가장 먼 곳을 올린 순서대로 (트리 전체에 고르게)
+      const orns = [...map.entries()].filter(([, r]) => r.it.t === 'orn').sort((a, b) => (a[1].it.at || 0) - (b[1].it.at || 0) || (a[0] < b[0] ? -1 : 1));
+      const cand = ornCandidates3D(), best = cand.map(() => Infinity);
+      const ornFit = Math.max(0.72, Math.min(1, Math.sqrt(30 / Math.max(1, orns.length))));   // 많이 걸리면 조금씩 작게
+      orns.forEach(([, r], n) => {
+        let bi = 0, bv = -Infinity;
+        for (let i = 0; i < cand.length; i++) {
+          // 첫 개는 정면 가운데쯤, 그다음부터는 가장 먼 곳 (같으면 앞쪽을 조금 더 좋아함)
+          const v = n === 0 ? -cand[i].distanceToSquared(ORN_START) : best[i] + cand[i].z * 0.02;
+          if (v > bv) { bv = v; bi = i; }
+        }
+        const c = cand[bi];
+        for (let j = 0; j < cand.length; j++) { const d = cand[j].distanceToSquared(c); if (d < best[j]) best[j] = d; }
+        r.obj.userData.home.copy(c); if (!r.born) r.obj.position.copy(c);
+        r.obj.userData.fit = ornFit;
+      });
       // 💌 카드는 서로 겹치지 않게 트리 둘레 '카드 정원'에 올린 순서대로 고르게 세운다
       const cards = [...map.values()].filter((r) => r.it.t === 'card').sort((a, b) => (a.it.at || 0) - (b.it.at || 0));
       const per = Math.max(12, Math.min(24, cards.length));
@@ -249,8 +279,8 @@ function makeItemLayer(scene, opt) {
           const e = t < 1 ? 1 - Math.pow(1 - t, 3) * Math.cos(t * 9) * (1 - t) : 1;
           o.position.y = home.y + (1 - e) * 14; o.scale.setScalar(0.4 + 0.6 * Math.min(1, t * 1.6));
           if (rec.burst && t > 0.55) { rec.burst = false; onLand(home); }
-          if (t >= 1) { rec.born = 0; o.position.copy(home); o.scale.setScalar(1); }
-        } else if (rec.it.t === 'orn') o.rotation.z = Math.sin(now / 900 + home.x) * 0.06;
+          if (t >= 1) { rec.born = 0; o.position.copy(home); o.scale.setScalar(o.userData.fit || 1); }
+        } else if (rec.it.t === 'orn') { o.rotation.z = Math.sin(now / 900 + home.x) * 0.06; const f = o.userData.fit || 1; if (o.scale.x !== f) o.scale.setScalar(f); }
         else if (rec.it.t === 'stk') o.position.y = home.y + Math.sin(now / 1100 + home.x) * 0.25;
       }
     }

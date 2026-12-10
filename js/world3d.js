@@ -12,7 +12,7 @@
  *  화면 버튼·창(편지 읽기, 올리기 등)은 student.js가 맡고, 이 파일은 cb(콜백)로 알려 주기만 한다.
  */
 import * as THREE from 'three';
-import { buildOutdoor, makeRenderer, makeStar, makeBulbs, makeCanvasTex, roundRect, makeSnow, ROOF, FONT, HOUSE_S, TREE_R } from './plaza3d.js?v=20261210j';
+import { buildOutdoor, makeRenderer, makeStar, makeBulbs, makeCanvasTex, roundRect, makeSnow, ROOF, FONT, HOUSE_S, TREE_R } from './plaza3d.js?v=20261210k';
 
 const EYE = 1.6, SPEED = 7, WORLD_R = 46;
 
@@ -83,7 +83,10 @@ export function createWorld(host, cb) {
   function showOnTree(face) {
     if (interior) { interior.dispose(); interior = null; }
     // face: 오너먼트를 건 쪽(0 앞·1 오른쪽·2 뒤·3 왼쪽) — 그쪽에 서서 트리를 본다
-    const a = (Number(face) || 0) * Math.PI / 2;
+    // face가 작품 id면 그 작품이 (자동으로) 걸린 쪽으로, 숫자면 그 방향으로
+    let a = (Number(face) || 0) * Math.PI / 2;
+    const rec = typeof face === 'string' && world.items.map.get(face);
+    if (rec) { const h = rec.obj.userData.home; a = Math.atan2(h.x, h.z); }
     mode = 'outside'; pos.set(Math.sin(a) * 17, EYE, Math.cos(a) * 17); yaw = a; pitch = 0.3;   // 트리 쪽(원점)을 보고, 살짝 위로
     $h('w3where').textContent = '🎄 광장';
     $h('w3exit').classList.add('hidden'); $h('w3joy').classList.remove('hidden');

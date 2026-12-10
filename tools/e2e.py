@@ -53,16 +53,16 @@ try:
     # A uploads ornament
     A.locator('.act-orn').click(); time.sleep(0.3)
     A.locator('#file').set_input_files('test_orn.png'); time.sleep(1)
-    bb=A.locator('#pb').bounding_box(); A.locator('#pb').click(position={'x':bb['width']*0.5,'y':bb['height']*0.45}); time.sleep(0.3)
+    if A.locator('#pb').is_visible(): bb=A.locator('#pb').bounding_box(); A.locator('#pb').click(position={'x':bb['width']*0.5,'y':bb['height']*0.45}); time.sleep(0.3)
     pg.screenshot(path='s2_compose.png', clip={'x':1000,'y':0,'width':1000,'height':900})
     A.locator('#send').click(); time.sleep(0.8)
     # ✏️ A 오너먼트 고치기: 자리 옮기기 → 같은 id, x 바뀜 / B가 A 작품 고치기 → 거절
     D0=pg.evaluate('window.__DB.data'); oid=[k for k,v in D0['classes'][code]['items'].items() if v['no']=='01'][0]; ox=D0['classes'][code]['items'][oid]['x']
     A.locator(f'[data-edit="{oid}"]').click(); pg.wait_for_timeout(300)
     print('edit modal title:', A.locator('#modal h3').inner_text(), 'send enabled:', A.locator('#send').is_enabled())
-    bb=A.locator('#pb').bounding_box(); A.locator('#pb').click(position={'x':bb['width']*0.43,'y':bb['height']*0.6}); pg.wait_for_timeout(200)
+    if A.locator('#pb').is_visible(): bb=A.locator('#pb').bounding_box(); A.locator('#pb').click(position={'x':bb['width']*0.43,'y':bb['height']*0.6}); pg.wait_for_timeout(200)
     A.locator('#send').click(); pg.wait_for_timeout(600)
-    D1=pg.evaluate('window.__DB.data')['classes'][code]['items']; print('edited same id:', oid in D1, 'x changed:', D1[oid]['x']!=ox, 'count A items:', sum(1 for v in D1.values() if v['no']=='01'))
+    D1=pg.evaluate('window.__DB.data')['classes'][code]['items']; print('edited same id:', oid in D1, 'img same:', D1[oid].get('img')==D0['classes'][code]['items'][oid].get('img'), 'count A items:', sum(1 for v in D1.values() if v['no']=='01'))
     print('B edits A item:', pg.frame(url=lambda u:'uid=B' in u).evaluate(f"FB.get('classes/{code}/items/{oid}').then(v=>{{v.x=0.5;return FB.set('classes/{code}/items/{oid}',v)}}).then(()=> 'WROTE', ()=> 'DENIED')"))
     # B gift + card
     B.locator('.act-gift').click(); B.locator('#file').set_input_files('test_gift.png'); time.sleep(1); B.locator('#gto').select_option('01')
@@ -121,9 +121,8 @@ try:
     fa.locator('.w3b[data-a=compose]').click(); pg.wait_for_timeout(500)
     print('choose kinds:', fa.locator('#modal .act').count())
     fa.locator('#modal .act-orn').click(); pg.wait_for_timeout(300)
-    fa.locator('#faces [data-f="2"]').click()
     fa.locator('#file').set_input_files('test_orn.png'); pg.wait_for_timeout(1000)
-    bb=fa.locator('#pb').bounding_box(); fa.locator('#pb').click(position={'x':bb['width']*0.42,'y':bb['height']*0.6}); pg.wait_for_timeout(300)
+    if fa.locator('#pb').is_visible(): bb=fa.locator('#pb').bounding_box(); fa.locator('#pb').click(position={'x':bb['width']*0.42,'y':bb['height']*0.6}); pg.wait_for_timeout(300)
     fa.locator('#send').click(); pg.wait_for_timeout(3500)
     print('after compose where:', fa.locator('#w3where').inner_text())
     pg.screenshot(path='w4_tree.png', clip={'x':1000,'y':0,'width':1000,'height':900})
@@ -133,6 +132,9 @@ try:
     print('3D edit modal:', fa.locator('#modal h3').inner_text()); fa.locator('#modal [data-close]').first.click(); pg.wait_for_timeout(300)
     print('orn face saved:', [v.get('f') for v in pg.evaluate('window.__DB.data')['classes'][code]['items'].values() if v['t']=='orn'])
     pg.wait_for_timeout(3000); vf=pg.frame(url=lambda u:'tree.html' in u)
+    # 오너먼트 40개 몰아 넣기(교사 권한) → 자동 배치 확인
+    pg.frame(url=lambda u:'teacher.html' in u).evaluate("""(code)=>FB.get('classes/'+code+'/items').then(all=>{const src=Object.values(all).find(v=>v.t==='orn');const up={};const cols=['#e53935','#1e88e5','#fdd835','#8e24aa','#43a047'];for(let i=0;i<40;i++){const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');x.fillStyle=cols[i%5];x.beginPath();x.arc(32,32,28,0,7);x.fill();up['zz'+(100+i)]={...src,img:c.toDataURL(),at:Date.now()+i,x:0.5,y:0.5};}return FB.update('classes/'+code+'/items',up)})""", code)
+    pg.wait_for_timeout(3000)
     if '광장' in vf.locator('#bMap').inner_text(): vf.evaluate("document.getElementById('bMap').click()"); pg.wait_for_timeout(3500)
     pg.locator('#v').screenshot(path='w6_tv.png')
     fa.locator('.w3b[data-a=home]').click(); pg.wait_for_timeout(1500)
