@@ -138,7 +138,7 @@
     var inIds = byAt(inbox), sentIds = byAt(sent);
     var year = new Date().getFullYear();
 
-    return Promise.all(LIBS.map(loadScript)).then(function () { return drawBoard(items); }).then(function (boardImg) {
+    return Promise.all(LIBS.map(loadScript)).then(function () { return document.fonts && document.fonts.ready; }).then(function () { return drawBoard(items); }).then(function (boardImg) {
       // 1. 표지
       pages.push(page(
         '<div style="text-align:center;margin-top:30px"><div style="font-size:58px">🎄🎁⛄</div>' +
@@ -176,28 +176,57 @@
 
       // 4. 주고받은 편지 — 대화(편지 → 답장 → 편지 → 답장)마다 묶어서, 상대는 왼쪽 · 나는 오른쪽 말풍선 편지지
       var threads = buildThreads(inbox, sent);
-      var AREA = PH - 112 - 20;            // 쪽 안쪽 높이(위아래 여백 빼고)
+      // ✂️ 쪽 나누기: 글 길이로 '짐작'하면 긴 편지가 쪽 아래로 넘쳐 잘린다 → 실제로 그려서 높이를 '재고' 나눈다.
+      //    한 장에 다 안 들어가는 긴 편지는 문장 단위로 나눠 다음 쪽에 '(이어서)'로 잇는다.
+      var meas = document.createElement('div');
+      meas.style.cssText = 'position:absolute;left:0;top:0;display:flow-root;width:' + (PW - 120) + 'px;font-family:' + FONT;
+      host.appendChild(meas);
+      function hOf(html) { meas.innerHTML = html; return Math.ceil(meas.getBoundingClientRect().height); }
+      var AREA = PH - 112 - 24;            // 쪽 안쪽 높이(위아래 여백·테두리 빼고, 조금 넉넉히)
       var cur = '', used = 0, pageNo = 0;
+      function headHTML() { return head('💌', '주고받은 편지' + (pageNo > 1 ? ' (' + pageNo + ')' : ''), pageNo > 1 ? '' : (o.teacher ? '학생들과 선생님이 나눈 마음' : '친구들·선생님과 나눈 마음')); }
       function flush() { if (!cur) return; pages.push(page(cur)); cur = ''; used = 0; }
-      function add(html, h) { if (used + h > AREA) flush(); if (!cur) { pageNo++; var hd = head('💌', '주고받은 편지' + (pageNo > 1 ? ' (' + pageNo + ')' : ''), pageNo > 1 ? '' : (o.teacher ? '학생들과 선생님이 나눈 마음' : '친구들·선생님과 나눈 마음')); cur = hd; used = pageNo > 1 ? 120 : 140; } cur += html; used += h; }
-      function estH(txt) { return 78 + String(txt || '').split('\n').reduce(function (n, l) { return n + Math.max(1, Math.ceil(Array.from(l).length / 25)); }, 0) * 30; }
+      function open() { pageNo++; cur = headHTML(); used = hOf(cur); }
+      function add(html, keepWithNext) {
+        var h = hOf(html) + (keepWithNext || 0);
+        if (cur && used + h > AREA) flush();
+        if (!cur) open();
+        cur += html; used += h - (keepWithNext || 0);
+      }
+      function bubble(m, txt, cont) {
+        var mine = m.mine, tch = (!mine && m.no === '00') || (o.teacher && mine);
+        var paper = tch ? '#fff3cf' : mine ? '#eef7ff' : '#fffefa', line = tch ? '#e9cf88' : mine ? '#d5e6f5' : '#e6dcc4', bd = tch ? '#d4a017' : mine ? '#9cc3e6' : '#e3c9c9';
+        var fromName = mine ? (o.teacher ? '선생님' : o.who) : m.name, toName = mine ? m.name : o.who;
+        return '<div style="display:flex;justify-content:' + (mine ? 'flex-end' : 'flex-start') + ';padding-bottom:14px"><div style="width:76%;box-sizing:border-box;position:relative;border-radius:16px;' + (mine ? 'border-top-right-radius:4px;' : 'border-top-left-radius:4px;') +
+          'padding:12px 20px 32px;background-color:' + paper + ';background-image:linear-gradient(' + paper + ' 29px, ' + line + ' 30px);background-size:100% 30px;background-position:0 40px;border:2px solid ' + bd + ';box-shadow:0 2px 6px rgba(0,0,0,.1)">' +
+          '<div style="font-size:14px;font-weight:800;color:' + (tch ? '#9a6b00' : '#1f5c3d') + '">To. ' + e(toName) + (m.rid ? ' <span style="color:#8a7a66;font-weight:600">↩ 답장</span>' : '') + (cont ? ' <span style="color:#8a7a66;font-weight:600">(이어서)</span>' : '') + (tch ? ' <span style="float:right">🎓</span>' : '') + '</div>' +
+          '<div style="font-size:17px;line-height:30px;word-break:keep-all;overflow-wrap:anywhere">' + br(txt) + '</div>' +
+          '<div style="position:absolute;right:18px;bottom:8px;font-size:14px;font-weight:800;color:#b3261e">From. ' + e(fromName) + ' <span style="color:#8a7a66;font-weight:500;font-size:12px">' + e(dateStr(m.at)) + '</span></div></div></div>';
+      }
+      /** 너무 긴 편지는 한 쪽에 들어가는 만큼씩 잘라(문장·띄어쓰기 기준) 여러 조각으로 */
+      function pieces(m) {
+        var room = AREA - hOf(head('💌', '주고받은 편지 (2)', '')) - 8;
+        if (hOf(bubble(m, m.txt)) <= room) return [m.txt];
+        var out = [], rest = m.txt;
+        while (rest.length) {
+          var lo = 1, hi = rest.length, best = 1;
+          while (lo <= hi) { var mid = (lo + hi) >> 1; if (hOf(bubble(m, rest.slice(0, mid), out.length > 0)) <= room) { best = mid; lo = mid + 1; } else hi = mid - 1; }
+          var cut = best;
+          if (cut < rest.length) { var sp = Math.max(rest.lastIndexOf('. ', cut), rest.lastIndexOf('\n', cut), rest.lastIndexOf(' ', cut)); if (sp > cut * 0.6) cut = sp + 1; }
+          out.push(rest.slice(0, cut).trim()); rest = rest.slice(cut).trim();
+        }
+        return out;
+      }
       threads.forEach(function (t) {
         var who = t.other === '00' ? '🎓 선생님' : t.name;
-        add('<div style="margin:6px 0 10px;padding:6px 14px;background:#f1f7f3;border-radius:10px;font-size:16px;font-weight:800;color:#1f5c3d">💬 ' + e(o.teacher ? t.name : who) + (o.teacher ? '의 편지와 선생님 답장' : '와(과) 주고받은 편지') + '</div>', 52);
-        t.msgs.forEach(function (m) {
-          var mine = m.mine, tch = (!mine && m.no === '00') || (o.teacher && mine);
-          var paper = tch ? '#fff3cf' : mine ? '#eef7ff' : '#fffefa', line = tch ? '#e9cf88' : mine ? '#d5e6f5' : '#e6dcc4', bd = tch ? '#d4a017' : mine ? '#9cc3e6' : '#e3c9c9';
-          var fromName = mine ? (o.teacher ? '선생님' : o.who) : m.name, toName = mine ? m.name : o.who;
-          var h = estH(m.txt);
-          add('<div style="display:flex;justify-content:' + (mine ? 'flex-end' : 'flex-start') + ';margin-bottom:14px"><div style="width:76%;box-sizing:border-box;position:relative;border-radius:16px;' + (mine ? 'border-top-right-radius:4px;' : 'border-top-left-radius:4px;') +
-            'padding:12px 20px 30px;background-color:' + paper + ';background-image:linear-gradient(' + paper + ' 29px, ' + line + ' 30px);background-size:100% 30px;background-position:0 40px;border:2px solid ' + bd + ';box-shadow:0 2px 6px rgba(0,0,0,.1)">' +
-            '<div style="font-size:14px;font-weight:800;color:' + (tch ? '#9a6b00' : '#1f5c3d') + '">To. ' + e(toName) + (m.rid ? ' <span style="color:#8a7a66;font-weight:600">↩ 답장</span>' : '') + (tch ? ' <span style="float:right">🎓</span>' : '') + '</div>' +
-            '<div style="font-size:17px;line-height:30px;word-break:keep-all;overflow-wrap:anywhere">' + br(m.txt) + '</div>' +
-            '<div style="position:absolute;right:18px;bottom:8px;font-size:14px;font-weight:800;color:#b3261e">From. ' + e(fromName) + ' <span style="color:#8a7a66;font-weight:500;font-size:12px">' + e(dateStr(m.at)) + '</span></div></div></div>', h + 14);
-        });
-        used += 10;
+        var title = '<div style="padding:6px 0 10px"><div style="padding:6px 14px;background:#f1f7f3;border-radius:10px;font-size:16px;font-weight:800;color:#1f5c3d">💬 ' + e(o.teacher ? t.name : who) + (o.teacher ? '의 편지와 선생님 답장' : '와(과) 주고받은 편지') + '</div></div>';
+        // 대화 제목이 쪽 맨 아래에 혼자 남지 않게: 제목 + 첫 편지 높이를 같이 본다
+        add(title, hOf(bubble(t.msgs[0], pieces(t.msgs[0])[0])));
+        t.msgs.forEach(function (m) { pieces(m).forEach(function (txt, k) { add(bubble(m, txt, k > 0)); }); });
+        if (cur) { cur += '<div style="height:10px"></div>'; used += 10; }
       });
       flush();
+      meas.remove();
 
       // 6. 마지막 쪽
       pages.push(page('<div style="text-align:center;margin-top:300px"><div style="font-size:70px">🎅🎄✨</div>' +
@@ -214,9 +243,11 @@
       function next() {
         if (i >= els.length) return pdf;
         if (o.onStep) o.onStep(i + 1, els.length);
-        return window.html2canvas(els[i], { scale: 2, backgroundColor: '#ffffff', logging: false, useCORS: true }).then(function (cv) {
+        // iPad 메모리가 모자라 중간에 멈추지 않게: 배율 1.6, 한 쪽 찍고 캔버스를 바로 비운다
+        return window.html2canvas(els[i], { scale: 1.6, backgroundColor: '#ffffff', logging: false, useCORS: true, windowWidth: PW }).then(function (cv) {
           if (i) pdf.addPage();
-          pdf.addImage(cv.toDataURL('image/jpeg', 0.86), 'JPEG', 0, 0, 210, 297);
+          pdf.addImage(cv.toDataURL('image/jpeg', 0.85), 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
+          cv.width = cv.height = 0;
           i++; return next();
         });
       }

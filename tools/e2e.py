@@ -186,6 +186,11 @@ try:
     pg.screenshot(path='w5_letter.png', clip={'x':1000,'y':0,'width':1000,'height':900})
     fa.locator('#modal [data-close]').last.click(); pg.wait_for_timeout(300)
     fa.locator('.w3b[data-a="2d"]').click(); pg.wait_for_timeout(500); print('2D switch, wrap gone:', fa.locator('#w3wrap').count()==0)
+    # 긴 편지 몰아 넣기(쪽 넘김 시험): B → A 290자 × 6, 선생님 → A 600자
+    bf=pg.frame(url=lambda u:'uid=B' in u)
+    bf.evaluate(f"""(()=>{{const t='민지야 안녕! 올해 우리 반에서 정말 즐거웠어. 체육 시간에 같이 피구한 것도, 모둠 활동 때 같이 발표 준비한 것도 다 기억나. 너는 항상 친구들을 잘 도와줘서 고마웠어. 새해에도 같은 반이 되면 좋겠다. 겨울방학 잘 보내고 감기 조심해! ';let p=Promise.resolve();for(let i=0;i<6;i++){{p=p.then(()=>{{const id='zl'+i;const up={{}};const txt=(t+t+t).slice(0,290);up['letters/01/'+id]={{from:'02',fn:S.roster['02'].n,txt:txt,at:Date.now()+i}};up['sent/02/'+id]={{to:'01',tn:S.roster['01'].n,txt:txt,at:Date.now()+i}};return FB.update('classes/{code}',up);}});}}return p;}})()""")
+    pg.frame(url=lambda u:'teacher.html' in u).evaluate(f"FB.set('classes/{code}/letters/01/rzz',{{from:'00',fn:'선생님',txt:('민지야, 선생님이 너에게 꼭 하고 싶은 말이 있어. 올 한 해 정말 멋지게 자랐단다. '.repeat(14)).slice(0,600),at:Date.now()}})")
+    pg.wait_for_timeout(800)
     # 📕 A 선물 PDF
     A.locator('.tabs button[data-tab=home]').click(); time.sleep(0.4); A.locator('#gpdf').click()
     A.locator('#popen').wait_for(timeout=120000)
