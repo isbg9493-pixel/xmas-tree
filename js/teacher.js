@@ -97,7 +97,10 @@ function renderRoster(p) {
     '<section class="card"><h2>명단 올리기</h2><p class="muted small">한 줄에 한 명씩. 번호를 앞에 쓰면 그 번호로(예: <code>3 김민지</code>), 안 쓰면 순서대로 1, 2, 3…</p>' +
     '<textarea id="rtext" rows="12" placeholder="김민지&#10;이준호&#10;박서연">' + esc(nos.map(function (no) { return Number(no) + ' ' + T.roster[no].n; }).join('\n')) + '</textarea>' +
     '<div class="row"><button class="btn red" id="rsave">명단 저장</button><span class="muted small">이름이 같은 학생은 비밀번호·접속을 그대로 둬요.</span></div></section>' +
-    '<section class="card"><div class="row between"><h2>비밀번호 정한 학생 ' + done + ' / ' + nos.length + '</h2></div>' +
+    '<section class="card"><div class="row between"><h2>비밀번호 정한 학생 ' + done + ' / ' + nos.length + '</h2>' +
+    (done < nos.length ? '<button class="btn sm gold" id="rkall">아직인 학생 모두 초기화</button>' : '') + '</div>' +
+    '<p class="hint">💡 처음인데 "비밀번호가 맞지 않아요"가 뜨면: 정하다가 끊겼거나 친구가 이름을 잘못 눌러 먼저 정한 경우예요. ' +
+    '아직 못 들어간 학생은 [아직인 학생 모두 초기화]를 누른 뒤 다시 정하게 해 주세요. 친구 이름으로 잘못 들어간 학생이 있으면 그 이름도 [초기화].</p>' +
     '<p class="muted small">학생이 처음 들어올 때 <b>나만 아는 비밀번호 4자리</b>를 스스로 정해요. 아이패드를 바꿔도 그 번호로 다시 들어와요. ' +
     '잊어버렸거나, 다른 친구가 먼저 그 이름으로 정한 것 같으면 [초기화]를 눌러 주세요. (비밀번호는 선생님도 볼 수 없어요)</p>' +
     '<table class="tbl"><thead><tr><th>번호</th><th>이름</th><th>비밀번호</th><th></th></tr></thead><tbody>' +
@@ -106,6 +109,13 @@ function renderRoster(p) {
         '<td><button class="btn sm ghost" data-rk="' + no + '">초기화</button></td></tr>';
     }).join('') + '</tbody></table></section></div>';
   $('rsave').onclick = saveRoster;
+  // '아직'인 학생(접속 기기 없음)의 남은 비밀번호를 한 번에 지운다 — 들어와 있는 학생은 건드리지 않음
+  if ($('rkall')) $('rkall').onclick = function () {
+    var todo = nos.filter(function (no) { return !T.claim[no]; });
+    if (!confirm('아직 못 들어간 학생 ' + todo.length + '명의 비밀번호를 초기화할까요?\n이미 들어간 학생은 그대로예요.')) return;
+    var up = {}; todo.forEach(function (no) { up['keys/' + no] = null; });
+    FB.update('classes/' + T.c, up).then(function () { toast(todo.length + '명을 초기화했어요. 다시 비밀번호를 정하게 해 주세요.'); }, function () { toast('초기화하지 못했어요. 다시 눌러 주세요.'); });
+  };
   p.querySelectorAll('[data-rk]').forEach(function (b) {
     b.onclick = function () {
       var no = b.dataset.rk;

@@ -126,17 +126,21 @@ function askKey(no, forceMode) {
       .then(function () {
         if (!isNew) return;
         return FB.set(P + 'keys/' + no, k).catch(function () {
-          // 그사이 다른 기기가 먼저 정했으면 → 비밀번호 넣기로 바꿔 준다
-          throw Object.assign(new Error('TAKEN'), { code: 'TAKEN' });
+          // keys가 이미 있다 = ① 지난번에 정하다가 중간에 끊겼거나(인터넷·창 닫힘) ② 다른 기기가 먼저 정함.
+          // ①이면 방금 넣은 번호가 그 번호와 같을 수 있으니 바로 claim을 시도해 본다(규칙이 try===keys를 확인).
+          return FB.set(P + 'claim/' + no, FB.uid).then(function () { return 'DONE'; }, function () {
+            throw Object.assign(new Error('TAKEN'), { code: 'TAKEN' });
+          });
         });
       })
-      .then(function () { return FB.set(P + 'claim/' + no, FB.uid); })
+      .then(function (r) { if (r !== 'DONE') return FB.set(P + 'claim/' + no, FB.uid); })
       .then(function () { S.me = no; store('xt_me_' + S.c, no); closeModal(); enterHome(); toast((isNew ? '비밀번호를 정했어요! ' : '') + '반가워요, ' + n + '! 🎄'); })
       .catch(function (e) {
         $('kok').disabled = false;
-        if (e && e.code === 'TAKEN') { closeModal(); askKey(no, 'enter'); return toast('이미 비밀번호가 정해져 있어요. 정한 번호를 넣어 주세요.', 4000); }
+        if (e && e.code === 'TAKEN') { closeModal(); askKey(no, 'enter'); return toast('이 이름은 이미 비밀번호가 정해져 있어요. 내가 정한 적이 없다면 선생님께 [초기화]를 부탁하세요.', 6000); }
         $('key').value = ''; if ($('key2')) $('key2').value = '';
-        showErr(isNew ? '정하지 못했어요. 인터넷을 확인해 주세요.' : '비밀번호가 맞지 않아요. 잊어버렸다면 선생님께 말해 주세요.');
+        console.warn('비밀번호 저장 실패', e);
+        showErr(isNew ? '정하지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.' : '비밀번호가 맞지 않아요. 처음 들어왔거나 잊어버렸다면 선생님께 [초기화]를 부탁하세요.');
       });
   };
   function showErr(m) { var e = $('kerr'); e.textContent = m; e.classList.remove('hidden'); var el = $('key'); el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }
@@ -529,7 +533,7 @@ function openWorld() {
   var wrap = document.createElement('div'); wrap.className = 'w3wrap'; wrap.id = 'w3wrap';
   wrap.innerHTML = '<p class="w3load" id="w3load">🎄 크리스마스 마을로 가는 중…</p>';
   document.body.appendChild(wrap);
-  Promise.all([import(new URL('js/world3d.js?v=20261210h', location.href).href), import(new URL('js/plaza3d.js?v=20261210h', location.href).href)]).then(function (mods) {
+  Promise.all([import(new URL('js/world3d.js?v=20261210i', location.href).href), import(new URL('js/plaza3d.js?v=20261210i', location.href).href)]).then(function (mods) {
     if (!$('w3wrap')) return;
     if (!mods[1].webglOK()) throw new Error('NO_WEBGL');
     S.w3 = mods[0].createWorld(wrap, {
