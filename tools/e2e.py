@@ -27,6 +27,7 @@ try:
     PL='/tmp/pdflibs/node_modules/'
     pg.route('**/cdnjs.cloudflare.com/ajax/libs/html2canvas/**', lambda r: r.fulfill(path=PL+'html2canvas/dist/html2canvas.min.js', content_type='text/javascript'))
     pg.route('**/cdnjs.cloudflare.com/ajax/libs/jspdf/**', lambda r: r.fulfill(path=PL+'jspdf/dist/jspdf.umd.min.js', content_type='text/javascript'))
+    pg.route('**/cdnjs.cloudflare.com/ajax/libs/jszip/**', lambda r: r.fulfill(path=PL+'jszip/dist/jszip.min.js', content_type='text/javascript'))
     pg.route('**/__h.html', lambda r: r.fulfill(body=H, content_type='text/html'))
     pg.goto('http://localhost:8123/__h.html'); time.sleep(1.5)
     T=pg.frame_locator('#t')
@@ -198,6 +199,10 @@ try:
     A.locator('#popen').wait_for(timeout=120000)
     with pg.expect_download(timeout=60000) as dl: A.locator('#popen').click()
     dl.value.save_as('w9_gift.pdf'); print('PDF saved')
+    # 📦 수업사례 자료 묶음
+    T.locator('.ttabs button[data-t=set]').click(); time.sleep(0.5)
+    with pg.expect_download(timeout=120000) as dl2: T.locator('#caseZip').click()
+    dl2.value.save_as('case.zip'); print('ZIP saved')
     br.close()
 finally:
   srv.terminate()

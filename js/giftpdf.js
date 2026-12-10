@@ -65,6 +65,70 @@
     });
   }
 
+  /* ── 📦 수업사례 자료 묶음 (교사 화면): 3D 광장 사진 여러 각도 + 마을 지도 + 작품 그림 + 갤러리 한 장.
+   *    이름은 모두 번호(3번)로 바꾸고, 편지는 넣지 않는다(받는 사람만 읽는 것이므로). ── */
+  window.buildCaseZip = function (items, roster, deliv, onStep) {
+    var step = function (t) { if (onStep) onStep(t); };
+    var nm = function (no) { return no === '00' ? '선생님' : Number(no) + '번'; };
+    var vis = {}; Object.keys(items || {}).forEach(function (id) { var it = items[id]; if (!it.hid) { vis[id] = Object.assign({}, it, { n: nm(it.no) }); } });
+    var anon = {}; Object.keys(roster || {}).forEach(function (no) { anon[no] = { n: nm(no) }; });
+    var zip, shots;
+    return Promise.all([loadScript('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js')]).then(function () {
+      zip = new window.JSZip(); shots = zip.folder('3d');
+      var vq = ((document.querySelector('script[src*="giftpdf.js"]') || {}).src || '').split('?')[1] || '';
+      step('3D 광장 사진 찍는 중…');
+      return import(new URL('js/plaza3d.js' + (vq ? '?' + vq : ''), location.href).href).then(function (m) {
+        if (!m.webglOK()) return;
+        var box = document.createElement('div');
+        box.style.cssText = 'position:fixed;left:-20000px;top:0;width:1920px;height:1080px;pointer-events:none';
+        document.body.appendChild(box);
+        var P = m.createPlaza(box, { names: false, autoSway: false, maxDpr: 1 });
+        P.setVillages(anon, null, deliv || {}); P.setItems(vis, { animate: false });
+        var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+        var shot = function (name, a, v) { P.jump(a, v); return wait(400).then(function () { shots.file(name, P.snapshot(0.92).split(',')[1], { base64: true }); }); };
+        return wait(2500).then(function () { return shot('1_front.jpg', 0); })
+          .then(function () { return shot('2_right.jpg', Math.PI / 2); })
+          .then(function () { return shot('3_back.jpg', Math.PI); })
+          .then(function () { return shot('4_left.jpg', -Math.PI / 2); })
+          .then(function () { return shot('5_village_map.jpg', 0, 'map'); })
+          .then(function () { P.dispose(); box.remove(); }, function (e) { P.dispose(); box.remove(); throw e; });
+      }).catch(function (e) { console.warn('3D 사진 건너뜀', e); });
+    }).then(function () {
+      step('2D 트리 그림·작품 모으는 중…');
+      return drawBoard(vis).then(function (b) { zip.file('board_2d.jpg', b.split(',')[1], { base64: true }); });
+    }).then(function () {
+      // 작품 원본 그림 (번호_종류_순서.png) + 카드·스티커 목록
+      var ids = byAt(vis), cnt = {}, lines = ['종류,번호,내용'];
+      ids.forEach(function (id) {
+        var it = vis[id], k = it.no + '_' + it.t; cnt[k] = (cnt[k] || 0) + 1;
+        if (it.img) zip.folder('works').file(it.t + '_' + it.no + '_' + cnt[k] + '.png', it.img.split(',')[1], { base64: true });
+        if (it.t === 'card') lines.push('카드,' + it.n + ',"' + String(it.txt || '').replace(/"/g, '""') + '"');
+        if (it.t === 'stk') lines.push('스티커,' + it.n + ',' + (it.e || ''));
+      });
+      zip.file('cards_stickers.csv', '﻿' + lines.join('\n'));
+      // 오너먼트·선물 갤러리 한 장씩 (번호만 표시)
+      return Promise.all(['orn', 'gift'].map(function (t) {
+        var list = ids.filter(function (id) { return vis[id].t === t && vis[id].img; });
+        if (!list.length) return null;
+        var C = 6, S = 220, R = Math.ceil(list.length / C), cv = document.createElement('canvas');
+        cv.width = C * S; cv.height = R * (S + 36) + 20; var x = cv.getContext('2d');
+        x.fillStyle = '#FBF7EE'; x.fillRect(0, 0, cv.width, cv.height);
+        return Promise.all(list.map(function (id) { return loadImg(vis[id].img); })).then(function (ims) {
+          ims.forEach(function (im, i) {
+            var cx = (i % C) * S, cy = Math.floor(i / C) * (S + 36) + 10;
+            if (im) { var r = Math.min((S - 30) / im.width, (S - 30) / im.height); x.drawImage(im, cx + (S - im.width * r) / 2, cy + (S - im.height * r) / 2, im.width * r, im.height * r); }
+            x.fillStyle = '#17402F'; x.font = '700 22px ' + FONT; x.textAlign = 'center'; x.fillText(vis[list[i]].n, cx + S / 2, cy + S + 22);
+          });
+          zip.file('gallery_' + (t === 'orn' ? 'ornaments' : 'gifts') + '.png', cv.toDataURL('image/png').split(',')[1], { base64: true });
+        });
+      }));
+    }).then(function () {
+      zip.file('README.txt', '수업사례용 자료 묶음\n- 이름은 모두 번호로 바꿨습니다(선생님은 선생님).\n- 편지는 받는 사람만 읽을 수 있어 넣지 않았습니다.\n- 3d/: 교실 TV와 같은 3D 광장 사진 4방향 + 마을 지도\n- works/: 아이들이 올린 그림 원본 (종류_번호_순서.png)\n- gallery_*.png: 작품을 한 장에 모은 그림\n- cards_stickers.csv: 카드 내용과 스티커\n');
+      step('파일로 묶는 중…');
+      return zip.generateAsync({ type: 'blob' });
+    });
+  };
+
   /* ── 광장 트리 그림 (캔버스로 직접): 하늘·눈밭·트리 + 오너먼트·선물·스티커·카드(자동 자리) ── */
   function drawBoard(items) {
     var W = 1600, H = 900, sx = W / BOARD.W;

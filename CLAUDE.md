@@ -16,6 +16,7 @@
 | `teacher.html` + `js/teacher.js` + `css/teacher.css` | 교사. 비밀번호 → 학급 만들기 → 명단·학생 비밀번호 초기화 / 작품 관리 / 편지 신고 / 설정·주소 |
 | `setup.html` + `js/setup.js` + `css/setup.css` | **다른 선생님 공유용** 두 탭: `#guide` 📖 앱 소개·사용법(기능·준비·수업 흐름·개인정보·FAQ) / `#connect` 🔥 Firebase 연결(골든벨과 같은 흐름). 교사 설정·주소 탭에 [안내 주소 복사]. 앱 기능이 바뀌면 안내 탭 문구도 함께 고친다 |
 | `js/giftpdf.js` | 📕 **크리스마스 선물 PDF** `buildGiftPDF`: 표지(**3D 광장 사진** — `shot3D`가 화면 밖 1600×900에 `createPlaza`를 그려 1.8초 뒤 `snapshot()`, 실패하면 캔버스 2D 그림. teacher.html에도 three importmap)·우리 반 오너먼트·카드(공통) + 받은/보낸 편지(편지지 모양, 선생님 답장은 금색·내 편지와 짝). 쪽을 HTML로 그려 html2canvas(배율 1.6, 찍고 바로 캔버스 비움)→jsPDF(CDN, 누를 때 불러옴). **편지 쪽 나누기는 실제로 그려서 높이를 재고(`hOf`) 나눔**, 한 쪽보다 긴 편지는 문장 단위로 잘라 '(이어서)'. **편지는 본인 기기에서만** 만들 수 있으므로 학생 화면(내 마을·3D HUD)에서 만든다. 교사는 우편함 PDF(`teacher:true`). |
+| (giftpdf.js) `buildCaseZip` | 📦 교사 설정의 **수업사례 자료 내보내기**: 3D 광장 4방향+마을 지도 사진(`createPlaza(...).jump(a, v)` + `snapshot`), 2D 트리판, 작품 원본(works/종류_번호_순서.png), 갤러리, 카드·스티커 csv를 JSZip(CDN)으로 묶음. 이름은 번호로, **편지는 넣지 않음**. 파일 이름은 ASCII(윈도 압축 해제 깨짐 방지) |
 | `js/common.js` | 공통: fbReady·toast·store·esc, **트리 판 좌표(BOARD/TREE)**, 종류(KINDS)·스티커·카드 색, `zoneOK`, `itemHTML`, `boardSkeleton`, **그림 손질 `prepImage`**, 효과음, **마을 `villageHTML`·`houseSVG`·봉투/선물 자리(ENV_SLOTS/GIFT_SLOTS)**, **고운 말 점검 `badWord`** |
 | `js/fb.js` | Firebase 연결(모듈). 다른 파일은 SDK 대신 `window.FB`만 쓴다 (골든벨 fb.js와 같음, 저장 키만 `xt_fb`) |
 | `js/config.js` | `DEFAULT_FB` 연결 코드 (비밀 아님) |

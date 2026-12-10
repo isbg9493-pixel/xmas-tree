@@ -499,6 +499,11 @@ export function createPlaza(host, opt = {}) {
     bounceHouse: (no) => world.bounceHouse(no),
     /** 📸 지금 화면을 사진으로 (선물 PDF 표지용) — 그리자마자 같은 순간에 읽어야 빈 그림이 안 나온다 */
     snapshot(q) { R.render(); return R.renderer.domElement.toDataURL('image/jpeg', q || 0.92); },
+    /** 📸 카메라를 바로 옮긴다 (수업사례 사진용): a = 트리 둘레 각도(라디안), v = 'plaza' | 'map' */
+    jump(a, v) {
+      view = v || 'plaza'; orbit = a || 0; userYaw = 0; focusT = 0; camT = 1; camFrom = null; sway = orbit;
+      const g = camGoal(); camera.position.copy(g.p); look.copy(g.l); camera.lookAt(look);
+    },
     dispose() { alive = false; R.dispose(); }
   };
 }
