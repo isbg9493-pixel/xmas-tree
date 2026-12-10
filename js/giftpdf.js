@@ -1,0 +1,242 @@
+/**
+ * 🎁 크리스마스 선물 PDF (giftpdf.js) — 학생(index.html)·교사(teacher.html)가 함께 쓴다
+ *
+ *  만드는 곳: 언제나 '그 사람의 기기 안'에서 만든다.
+ *    편지는 받는 사람만 읽을 수 있으니(선생님도 못 읽음) 서버나 선생님이 대신 만들 수 없다.
+ *    → 학생이 자기 화면에서 [🎁 선물 PDF]를 누르면, 자기가 받은/보낸 편지만 들어간 PDF가 만들어진다.
+ *
+ *  쪽 구성 (A4 세로)
+ *    1. 표지: "○○의 크리스마스 선물" + 우리 반 광장 트리 그림(모두 공통)
+ *    2. 우리 반 오너먼트 모음 (모두 공통, 한 쪽에 20개씩)
+ *    3. 우리 반 카드 모음 (모두 공통)
+ *    4. 내가 받은 편지 — 편지지 모양, 한 쪽에 2통. 🎓 선생님 답장은 금색 편지지 + 내가 선생님께 쓴 편지를 위에 함께
+ *    5. 내가 보낸 편지 — 한 쪽에 3통
+ *
+ *  만드는 법: 쪽마다 HTML을 화면 밖에 그려 html2canvas로 사진을 찍고 jsPDF로 묶는다.
+ *    (jsPDF에 한글 글꼴을 넣으면 파일이 커지고 iPad에서 느려서, 쪽을 그림으로 찍는 방식이 가장 안정적)
+ *    광장 트리 그림은 캔버스로 직접 그린다(html2canvas가 cqw 단위를 잘 못 읽음).
+ */
+'use strict';
+
+(function () {
+  var LIBS = [
+    'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js',
+    'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'
+  ];
+  var PW = 794, PH = 1123;   // A4 @96dpi (px)
+  var FONT = "'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif";
+
+  function loadScript(src) {
+    return new Promise(function (res, rej) {
+      if (document.querySelector('script[data-src="' + src + '"]')) return res();
+      var s = document.createElement('script'); s.src = src; s.setAttribute('data-src', src);
+      s.onload = res; s.onerror = function () { rej(new Error('LIB')); };
+      document.head.appendChild(s);
+    });
+  }
+  function loadImg(src) {
+    return new Promise(function (res) { var im = new Image(); im.onload = function () { res(im); }; im.onerror = function () { res(null); }; im.src = src; });
+  }
+  function e(s) { return esc(s == null ? '' : String(s)); }
+  function br(s) { return e(s).replace(/\n/g, '<br>'); }
+  function dateStr(t) { if (!t) return ''; var d = new Date(t); return (d.getMonth() + 1) + '월 ' + d.getDate() + '일'; }
+  function byAt(obj) { return Object.keys(obj || {}).sort(function (a, b) { return (obj[a].at || 0) - (obj[b].at || 0); }); }
+  function chunk(arr, n) { var out = []; for (var i = 0; i < arr.length; i += n) out.push(arr.slice(i, i + n)); return out; }
+
+  /* ── 광장 트리 그림 (캔버스로 직접): 하늘·눈밭·트리 + 오너먼트·선물·스티커·카드(자동 자리) ── */
+  function drawBoard(items) {
+    var W = 1600, H = 900, sx = W / BOARD.W;
+    var c = document.createElement('canvas'); c.width = W; c.height = H;
+    var x = c.getContext('2d');
+    var g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#0d1f3c'); g.addColorStop(0.55, '#1b3d63'); g.addColorStop(1, '#2b5a80');
+    x.fillStyle = g; x.fillRect(0, 0, W, H);
+    // 별
+    x.fillStyle = 'rgba(255,255,255,.75)';
+    for (var i = 0; i < 140; i++) { var px = (i * 197) % W, py = (i * 113) % (H * 0.7); x.beginPath(); x.arc(px, py, (i % 3) * 0.6 + 0.8, 0, 7); x.fill(); }
+    // 눈밭
+    x.fillStyle = '#eef5fb'; x.beginPath(); x.ellipse(W / 2, H * 1.04, W * 0.62, H * 0.2, 0, 0, Math.PI * 2); x.fill();
+    var vis = {}; Object.keys(items || {}).forEach(function (id) { if (!items[id].hid) vis[id] = items[id]; });
+    var slots = { orn: ornSlots2D(vis), gift: giftSlots2D(vis), stk: stkSlots2D(vis), card: cardSlots(vis) };
+    var order = Object.keys(vis).sort(function (a, b) { return (Z[vis[a].t] - Z[vis[b].t]) || ((vis[a].at || 0) - (vis[b].at || 0)); });
+    return loadImg('img/tree.png').then(function (tree) {
+      if (tree) x.drawImage(tree, TREE.left * sx, TREE.top * sx, TREE.w * sx, TREE.h * sx);
+      return Promise.all(order.map(function (id) { var it = vis[id]; return it.img ? loadImg(it.img) : Promise.resolve(null); }));
+    }).then(function (imgs) {
+      order.forEach(function (id, k) {
+        var it = vis[id], p = (slots[it.t] || {})[id] || { x: it.x, y: it.y };
+        var w = W * (KINDS[it.t].w * (it.s || 1)) / 100, cx = p.x * W, cy = p.y * H;
+        if ((it.t === 'orn' || it.t === 'gift') && imgs[k]) {
+          var im = imgs[k], h = w * im.height / im.width;
+          x.save(); x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = 6; x.shadowOffsetY = 3;
+          x.drawImage(im, cx - w / 2, cy - h / 2, w, h); x.restore();
+        } else if (it.t === 'stk') {
+          x.font = Math.round(w * 0.8) + 'px ' + FONT; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(it.e || '⭐', cx, cy);
+        } else if (it.t === 'card') {
+          var ch = w * 0.72;
+          x.save(); x.translate(cx, cy); x.rotate(-0.03);
+          x.shadowColor = 'rgba(0,0,0,.3)'; x.shadowBlur = 8; x.fillStyle = it.c || CARD_COLORS[0]; x.fillRect(-w / 2, -ch / 2, w, ch); x.shadowBlur = 0;
+          x.fillStyle = '#333'; x.font = '700 ' + Math.round(w * 0.085) + 'px ' + FONT; x.textAlign = 'left'; x.textBaseline = 'top';
+          wrapText(x, it.txt || '', -w / 2 + w * 0.07, -ch / 2 + w * 0.07, w * 0.86, w * 0.11, 4);
+          x.fillStyle = '#b3261e'; x.textAlign = 'right'; x.font = '800 ' + Math.round(w * 0.075) + 'px ' + FONT; x.fillText(it.n || '', w / 2 - w * 0.06, ch / 2 - w * 0.13);
+          x.restore();
+        }
+      });
+      return c.toDataURL('image/jpeg', 0.9);
+    });
+  }
+  function wrapText(x, txt, left, top, maxW, lh, maxLines) {
+    var line = '', lines = [];
+    Array.from(txt.replace(/\n/g, ' ')).forEach(function (ch) {
+      if (x.measureText(line + ch).width > maxW && line) { lines.push(line); line = ch; } else line += ch;
+    });
+    if (line) lines.push(line);
+    lines.slice(0, maxLines).forEach(function (l, i) { x.fillText(i === maxLines - 1 && lines.length > maxLines ? l.slice(0, -1) + '…' : l, left, top + i * lh); });
+  }
+
+  /* ── 쪽 틀 ── */
+  function page(inner, bg) {
+    return '<div class="gp" style="width:' + PW + 'px;height:' + PH + 'px;position:relative;overflow:hidden;box-sizing:border-box;padding:56px 60px;background:' + (bg || '#fffdf7') + ';font-family:' + FONT + ';color:#2b2b2b">' +
+      '<div style="position:absolute;inset:18px;border:3px solid #c8102e;border-radius:18px;pointer-events:none"></div>' +
+      '<div style="position:absolute;inset:26px;border:2px dashed #1f7a4d;border-radius:14px;pointer-events:none"></div>' +
+      inner + '</div>';
+  }
+  function head(ico, title, sub) {
+    return '<div style="text-align:center;margin:8px 0 22px"><div style="font-size:40px">' + ico + '</div>' +
+      '<h2 style="margin:4px 0 0;font-size:30px;color:#1f5c3d;font-weight:900">' + e(title) + '</h2>' +
+      (sub ? '<p style="margin:6px 0 0;font-size:15px;color:#7a6a55">' + e(sub) + '</p>' : '') + '</div>';
+  }
+  /** 편지지 한 장 */
+  function letterBox(L, opt) {
+    var gold = opt.gold, h = opt.h;
+    var paper = gold ? '#fff3cf' : '#fffefa';
+    var line = gold ? '#e9cf88' : '#d7e6f3';
+    return '<div style="position:relative;height:' + h + 'px;box-sizing:border-box;margin-bottom:22px;border-radius:14px;padding:26px 34px 22px 64px;' +
+      'background-color:' + paper + ';background-image:linear-gradient(' + paper + ' 33px, ' + line + ' 34px);background-size:100% 34px;background-position:0 12px;' +
+      'box-shadow:0 3px 10px rgba(0,0,0,.12);border:2px solid ' + (gold ? '#d4a017' : '#e3c9c9') + '">' +
+      '<div style="position:absolute;left:44px;top:0;bottom:0;border-left:2px solid ' + (gold ? '#e0a96d' : '#f1a7a7') + '"></div>' +
+      '<div style="position:absolute;right:16px;top:10px;font-size:26px">' + (gold ? '🎓' : opt.ico || '🎄') + '</div>' +
+      (opt.label ? '<div style="font-size:13px;font-weight:800;color:' + (gold ? '#9a6b00' : '#b3261e') + ';margin-bottom:2px">' + e(opt.label) + '</div>' : '') +
+      '<div style="font-size:19px;font-weight:800;line-height:34px;color:#1f5c3d">To. ' + e(opt.to) + '</div>' +
+      '<div style="font-size:' + (opt.fs || 18) + 'px;line-height:34px;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;max-height:' + (h - 140) + 'px;overflow:hidden">' + br(L.txt) + '</div>' +
+      '<div style="position:absolute;right:34px;bottom:18px;text-align:right"><div style="font-size:19px;font-weight:800;color:#b3261e">From. ' + e(opt.from) + '</div>' +
+      '<div style="font-size:12px;color:#8a7a66">' + e(dateStr(L.at)) + '</div></div></div>';
+  }
+
+  /**
+   * o = { cls:'5학년 1반', who:'김민지', items, inbox:{id:{from,fn,txt,at}}, sent:{id:{to,tn,txt,at}},
+   *       teacher: true면 선생님용(받은 편지 = 학생들이 선생님께 쓴 편지, 보낸 편지 = 선생님 답장),
+   *       onStep(n, total) }
+   */
+  window.buildGiftPDF = function (o) {
+    var host = document.createElement('div');
+    host.style.cssText = 'position:fixed;left:-12000px;top:0;width:' + PW + 'px;z-index:-1';
+    document.body.appendChild(host);
+    var pages = [];
+    var items = o.items || {};
+    var orns = byAt(items).filter(function (id) { return items[id].t === 'orn' && !items[id].hid && items[id].img; });
+    var cards = byAt(items).filter(function (id) { return items[id].t === 'card' && !items[id].hid; });
+    var inbox = o.inbox || {}, sent = o.sent || {};
+    var inIds = byAt(inbox), sentIds = byAt(sent);
+    var year = new Date().getFullYear();
+
+    return Promise.all(LIBS.map(loadScript)).then(function () { return drawBoard(items); }).then(function (boardImg) {
+      // 1. 표지
+      pages.push(page(
+        '<div style="text-align:center;margin-top:30px"><div style="font-size:58px">🎄🎁⛄</div>' +
+        '<h1 style="margin:14px 0 6px;font-size:44px;font-weight:900;color:#c8102e;letter-spacing:-1px">' + e(o.who) + '의<br>크리스마스 선물</h1>' +
+        '<p style="font-size:20px;color:#1f5c3d;font-weight:700;margin:0">' + e(o.cls) + ' · ' + year + '년 12월</p></div>' +
+        '<div style="margin:34px auto 0;width:674px;border-radius:16px;overflow:hidden;box-shadow:0 6px 18px rgba(0,0,0,.25)"><img src="' + boardImg + '" style="display:block;width:674px;height:379px"></div>' +
+        '<p style="text-align:center;font-size:17px;margin:18px 0 0;color:#5a4a3a">우리 반이 함께 꾸민 광장 트리예요.</p>' +
+        '<div style="display:flex;justify-content:center;gap:14px;margin-top:30px;font-size:16px;color:#3a3a3a">' +
+        '<div style="background:#fff;border-radius:12px;padding:12px 18px;box-shadow:0 2px 6px rgba(0,0,0,.1)">🎄 오너먼트 <b>' + orns.length + '</b></div>' +
+        '<div style="background:#fff;border-radius:12px;padding:12px 18px;box-shadow:0 2px 6px rgba(0,0,0,.1)">💌 카드 <b>' + cards.length + '</b></div>' +
+        (o.teacher ? '' : '<div style="background:#fff;border-radius:12px;padding:12px 18px;box-shadow:0 2px 6px rgba(0,0,0,.1)">✉️ 받은 편지 <b>' + inIds.length + '</b></div>') + '</div>',
+        'linear-gradient(#fff8ec,#ffeef0)'));
+
+      // 2. 오너먼트 모음 (20개씩)
+      chunk(orns, 20).forEach(function (ids, pi) {
+        pages.push(page(head('🎄', '우리 반 오너먼트' + (pi ? ' (' + (pi + 1) + ')' : ''), '모두가 키노트로 그린 오너먼트예요') +
+          '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px 12px">' + ids.map(function (id) {
+            var it = items[id];
+            return '<div style="text-align:center"><div style="height:130px;display:flex;align-items:center;justify-content:center;background:#f3f8f4;border-radius:14px">' +
+              '<img src="' + e(it.img) + '" style="max-width:118px;max-height:118px"></div>' +
+              '<div style="font-size:15px;font-weight:800;margin-top:5px;color:#1f5c3d">' + e(it.n) + '</div></div>';
+          }).join('') + '</div>'));
+      });
+
+      // 3. 카드 모음 (8장씩)
+      chunk(cards, 8).forEach(function (ids, pi) {
+        pages.push(page(head('💌', '우리 반 카드' + (pi ? ' (' + (pi + 1) + ')' : ''), '우리 반 모두에게 전한 마음') +
+          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:18px">' + ids.map(function (id, i) {
+            var it = items[id];
+            return '<div style="background:' + e(it.c || CARD_COLORS[0]) + ';border-radius:12px;padding:18px 20px;min-height:170px;box-sizing:border-box;box-shadow:0 3px 8px rgba(0,0,0,.15);transform:rotate(' + (i % 2 ? 1 : -1) + 'deg);position:relative">' +
+              '<div style="font-size:18px;line-height:1.6;word-break:keep-all;overflow-wrap:anywhere">' + br(it.txt) + '</div>' +
+              '<div style="position:absolute;right:18px;bottom:12px;font-weight:800;color:#b3261e;font-size:16px">From. ' + e(it.n) + '</div></div>';
+          }).join('') + '</div>'));
+      });
+
+      // 4. 받은 편지 (한 쪽에 2통). 선생님 답장(r+원래 id)은 내가 쓴 편지와 짝지어 금색으로
+      var received = inIds.map(function (id) {
+        var L = inbox[id], pair = null;
+        if (!o.teacher && L.from === '00' && id.charAt(0) === 'r' && sent[id.slice(1)]) pair = sent[id.slice(1)];
+        return { id: id, L: L, pair: pair };
+      });
+      // 쪽 나누기: 보통 편지는 한 쪽에 2통, 선생님 답장(내 편지와 짝)은 한 쪽에 하나
+      var groups = [], cur = [];
+      received.forEach(function (r) {
+        if (r.pair) { if (cur.length) groups.push(cur); groups.push([r]); cur = []; return; }
+        cur.push(r); if (cur.length === 2) { groups.push(cur); cur = []; }
+      });
+      if (cur.length) groups.push(cur);
+      groups.forEach(function (group, pi) {
+        pages.push(page(head('✉️', (o.teacher ? '학생들이 보낸 편지' : '내가 받은 편지') + (pi ? ' (' + (pi + 1) + ')' : ''), pi ? '' : (o.teacher ? '선생님께 온 마음' : '친구들과 선생님이 나에게 보낸 마음')) +
+          group.map(function (r) {
+            if (r.pair) {
+              // 내가 선생님께 쓴 편지(작게) + 선생님 답장(금색)
+              return letterBox(r.pair, { h: 300, to: '선생님', from: o.who, fs: 16, ico: '📮', label: '내가 선생님께 쓴 편지' }) +
+                letterBox(r.L, { h: 560, gold: true, label: '선생님의 답장', to: o.who, from: '선생님', fs: 18 });
+            }
+            var gold = r.L.from === '00' && !o.teacher;
+            return letterBox(r.L, { h: 450, gold: gold, label: gold ? '선생님의 편지' : '', to: o.who, from: r.L.fn, ico: ['🎄', '⛄', '🔔', '🦌', '⭐'][Number(r.L.from) % 5 || 0] });
+          }).join('')));
+      });
+
+      // 5. 보낸 편지 (한 쪽에 3통)
+      chunk(sentIds, 3).forEach(function (ids, pi) {
+        pages.push(page(head('📮', (o.teacher ? '선생님이 보낸 답장' : '내가 보낸 편지') + (pi ? ' (' + (pi + 1) + ')' : ''), pi ? '' : '내가 전한 마음도 함께 남겨요') +
+          ids.map(function (id) { var L = sent[id]; return letterBox(L, { h: 296, to: L.tn, from: o.teacher ? '선생님' : o.who, fs: 16, ico: '📮' }); }).join('')));
+      });
+
+      // 6. 마지막 쪽
+      pages.push(page('<div style="text-align:center;margin-top:300px"><div style="font-size:70px">🎅🎄✨</div>' +
+        '<h2 style="font-size:34px;color:#c8102e;font-weight:900;margin:18px 0 8px">메리 크리스마스!</h2>' +
+        '<p style="font-size:19px;line-height:1.7;color:#3a3a3a">' + e(o.cls) + '에서 함께한 ' + year + '년,<br>고맙고 즐거웠어요. 새해에도 반짝반짝 빛나길! 🌟</p></div>',
+        'linear-gradient(#fff8ec,#eaf5ee)'));
+
+      host.innerHTML = pages.join('');
+      return document.fonts && document.fonts.ready ? document.fonts.ready : null;
+    }).then(function () {
+      var els = host.querySelectorAll('.gp');
+      var pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait', compress: true });
+      var i = 0;
+      function next() {
+        if (i >= els.length) return pdf;
+        if (o.onStep) o.onStep(i + 1, els.length);
+        return window.html2canvas(els[i], { scale: 2, backgroundColor: '#ffffff', logging: false, useCORS: true }).then(function (cv) {
+          if (i) pdf.addPage();
+          pdf.addImage(cv.toDataURL('image/jpeg', 0.86), 'JPEG', 0, 0, 210, 297);
+          i++; return next();
+        });
+      }
+      return next();
+    }).then(function (pdf) {
+      host.remove();
+      return pdf;
+    }, function (err) { host.remove(); throw err; });
+  };
+
+  /** PDF를 저장(내려받기). iPad Safari는 새 창에 열리고 [공유 → 파일에 저장]으로 보관 */
+  window.saveGiftPDF = function (pdf, name) {
+    try { pdf.save(name); } catch (err) { window.open(pdf.output('bloburl'), '_blank'); }
+  };
+})();

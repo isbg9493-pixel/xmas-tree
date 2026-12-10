@@ -65,10 +65,10 @@
         },
         "letters": {
           "$to": {
-            ".read": "auth != null && root.child('classes/' + $c + '/claim/' + $to).val() === auth.uid",
+            ".read": "auth != null && (root.child('classes/' + $c + '/claim/' + $to).val() === auth.uid || ($to === '00' && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()))",
             "$id": {
               ".write": "auth != null && ((!data.exists() && newData.exists() && root.child('classes/' + $c + '/meta/letters').val() === true && root.child('classes/' + $c + '/claim/' + newData.child('from').val()).val() === auth.uid) || (data.exists() && root.child('classes/' + $c + '/claim/' + $to).val() === auth.uid))",
-              ".validate": "!newData.exists() || (newData.hasChildren(['from', 'fn', 'txt', 'at']) && newData.child('from').isString() && newData.child('from').val() !== $to && newData.child('txt').isString() && newData.child('txt').val().length >= 1 && newData.child('txt').val().length <= 300 && root.child('classes/' + $c + '/roster/' + $to).exists() && newData.child('fn').val() === root.child('classes/' + $c + '/roster/' + newData.child('from').val() + '/n').val())"
+              ".validate": "!newData.exists() || (newData.hasChildren(['from', 'fn', 'txt', 'at']) && newData.child('from').isString() && newData.child('from').val() !== $to && newData.child('txt').isString() && newData.child('txt').val().length >= 1 && (newData.child('txt').val().length <= 300 || (newData.child('from').val() === '00' && newData.child('txt').val().length <= 600)) && root.child('classes/' + $c + '/roster/' + $to).exists() && newData.child('fn').val() === root.child('classes/' + $c + '/roster/' + newData.child('from').val() + '/n').val())"
             }
           }
         },

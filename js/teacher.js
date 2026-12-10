@@ -9,7 +9,7 @@
  */
 'use strict';
 
-var T = { classes: {}, c: '', meta: null, roster: {}, claim: {}, deliv: {}, items: {}, reports: {}, tab: 'roster', offs: [] };
+var T = { classes: {}, c: '', meta: null, roster: {}, claim: {}, deliv: {}, items: {}, reports: {}, mail: {}, drafts: {}, tab: 'roster', offs: [] };
 var main = function () { return $('main'); };
 
 fbReady.then(boot, fbFail);
@@ -67,14 +67,25 @@ function openClass(c) {
   stop(); T.c = c; T.tab = T.tab || 'roster';
   main().innerHTML = '<header class="thead"><button class="btn ghost sm" id="back">← 학급 목록</button><h1 id="ctitle"></h1></header>' +
     '<nav class="ttabs">' +
-    [['roster', '👥 명단·비밀번호'], ['items', '🎄 작품 관리'], ['reports', '🚨 편지 신고'], ['set', '⚙️ 설정·주소']].map(function (t) {
+    [['roster', '👥 명단·비밀번호'], ['items', '🎄 작품 관리'], ['mail', '💌 선생님 우편함'], ['reports', '🚨 편지 신고'], ['set', '⚙️ 설정·주소']].map(function (t) {
       return '<button data-t="' + t[0] + '"' + (T.tab === t[0] ? ' class="on"' : '') + '>' + t[1] + '<span class="badge hidden" id="b_' + t[0] + '"></span></button>';
     }).join('') + '</nav><section id="pane"></section>';
   $('back').onclick = function () { FB.get('classList').then(function (v) { T.classes = v || {}; home(); }); };
   main().querySelectorAll('.ttabs button').forEach(function (b) { b.onclick = function () { T.tab = b.dataset.t; main().querySelectorAll('.ttabs button').forEach(function (x) { x.classList.toggle('on', x === b); }); render(); }; });
   var P = 'classes/' + c + '/';
   T.offs.push(FB.on(P + 'meta', function (v) { T.meta = v; if (!v) return home(); $('ctitle').innerHTML = esc(v.name) + ' <small>코드 ' + c + '</small>'; if (T.tab === 'set') render(); }));
-  T.offs.push(FB.on(P + 'roster', function (v) { T.roster = v || {}; if (T.tab === 'roster') render(); }));
+  T.offs.push(FB.on(P + 'roster', function (v) {
+    T.roster = v || {};
+    // 🎓 선생님 집(00)이 없으면 만든다 → 학생들이 선생님께도 편지를 보낼 수 있다
+    if (Object.keys(T.roster).length && !T.roster[TEACHER_NO]) FB.set(P + 'roster/' + TEACHER_NO, { n: TEACHER_NAME }).catch(function () {});
+    if (T.tab === 'roster') render();
+  }));
+  // 💌 선생님께 온 편지 (선생님만 읽을 수 있음 — 규칙: letters/00 은 교사 기기만)
+  T.offs.push(FB.on(P + 'letters/' + TEACHER_NO, function (v) {
+    T.mail = v || {};
+    badge('mail', Object.keys(T.mail).filter(function (id) { return !T.mail[id].re; }).length, true);
+    if (T.tab === 'mail') render();
+  }, function () {}));
   T.offs.push(FB.on(P + 'claim', function (v) { T.claim = v || {}; if (T.tab === 'roster') render(); }));
   T.offs.push(FB.on(P + 'items', function (v) { T.items = v || {}; badge('items', Object.keys(T.items).length); if (T.tab === 'items') render(); }));
   T.offs.push(FB.on(P + 'deliv', function (v) { T.deliv = v || {}; if (T.tab === 'items') render(); }));
@@ -86,12 +97,13 @@ function render() {
   if (T.tab === 'roster') renderRoster(p);
   else if (T.tab === 'items') renderItems(p);
   else if (T.tab === 'reports') renderReports(p);
+  else if (T.tab === 'mail') renderMail(p);
   else renderSet(p);
 }
 
 /* 명단 + 비밀번호 상태 (비밀번호는 학생이 처음 들어올 때 스스로 정한다 — 교사는 초기화만) */
 function renderRoster(p) {
-  var nos = Object.keys(T.roster).sort();
+  var nos = stuNos(T.roster);   // 🎓 선생님(00)은 명단 표에서 뺀다
   var done = nos.filter(function (no) { return T.claim[no]; }).length;
   p.innerHTML = '<div class="grid2">' +
     '<section class="card"><h2>명단 올리기</h2><p class="muted small">한 줄에 한 명씩. 번호를 앞에 쓰면 그 번호로(예: <code>3 김민지</code>), 안 쓰면 순서대로 1, 2, 3…</p>' +
@@ -142,6 +154,7 @@ function saveRoster() {
   if (!Object.keys(roster).length) return toast('명단이 비어 있어요.');
   // 이름이 바뀌었거나 빠진 번호는 비밀번호·접속을 지운다 (번호가 다른 학생에게 넘어가면 안 되니까)
   // 비밀번호(keys)는 교사도 읽을 수 없어서, 바뀐 번호만 골라 지운다
+  roster[TEACHER_NO] = { n: TEACHER_NAME };   // 🎓 선생님 집은 늘 남긴다
   var up = { roster: roster };
   Object.keys(T.roster).forEach(function (no) {
     if (!roster[no] || roster[no].n !== T.roster[no].n) { up['keys/' + no] = null; up['claim/' + no] = null; }
@@ -190,6 +203,85 @@ function renderReports(p) {
   p.querySelectorAll('[data-ok]').forEach(function (b) { b.onclick = function () { FB.remove('classes/' + T.c + '/reports/' + b.dataset.ok); }; });
 }
 
+/* ───────── 💌 선생님 우편함: 학생들이 선생님께 보낸 편지 → 답장 ─────────
+ *  답장은 그 학생의 편지함(letters/{학생}/r{원래 id})에 '선생님' 이름으로 들어가고, 학생 마을 트리에 금색 봉투로 걸린다.
+ *  같은 편지에 답장을 고쳐 다시 보내면 같은 자리(r{id})를 덮어쓴다. 보낸 답장은 원래 편지의 re 에 남긴다.
+ *  [AI 도우미용 복사] → Claude 같은 AI에게 붙여 넣어 답장 초안을 받고 → [초안 한꺼번에 붙여넣기]로 칸을 채운 뒤 직접 읽고 보낸다.
+ */
+function mailIds() { return Object.keys(T.mail).sort(function (a, b) { return (T.mail[a].at || 0) - (T.mail[b].at || 0); }); }
+function renderMail(p) {
+  var ids = mailIds(), todo = ids.filter(function (id) { return !T.mail[id].re; }).length;
+  p.innerHTML = '<section class="card"><div class="row between"><h2>💌 선생님께 온 편지 ' + ids.length + '통 <small class="muted">(답장 기다림 ' + todo + ')</small></h2>' +
+    '<div class="row"><button class="btn sm" id="mcopy">📋 AI 도우미용 복사</button><button class="btn sm" id="mpaste">📥 초안 한꺼번에 붙여넣기</button>' +
+    '<button class="btn sm red" id="msendall">✉️ 채운 답장 모두 보내기</button><button class="btn sm gold" id="mpdf">📕 우편함 PDF</button></div></div>' +
+    '<p class="hint">💡 학생 화면 편지 받는 사람에 <b>🎓 선생님</b>이 생겼어요. 선생님께 온 편지는 이 기기(선생님)만 읽을 수 있어요. 답장은 학생 마을 트리에 <b>금색 봉투</b>로 걸리고, 학생의 선물 PDF에도 들어가요.</p>' +
+    (ids.length ? ids.map(function (id, i) {
+      var L = T.mail[id], v = T.drafts[id] != null ? T.drafts[id] : (L.re || '');
+      return '<div class="mailc' + (L.re ? ' done' : '') + '"><div class="row between"><b>' + (i + 1) + '. ' + esc(L.fn) + '</b><small class="muted">' + timeAgo(L.at) + (L.re ? ' · ✅ 답장함' : '') + '</small></div>' +
+        '<p class="mtxt">' + esc(L.txt).replace(/\n/g, '<br>') + '</p>' +
+        '<textarea data-re="' + esc(id) + '" rows="4" maxlength="600" placeholder="' + esc(L.fn) + '에게 답장 (600자까지)">' + esc(v) + '</textarea>' +
+        '<div class="row end"><button class="btn sm red" data-send="' + esc(id) + '">' + (L.re ? '답장 고쳐 보내기' : '답장 보내기 ✉️') + '</button></div></div>';
+    }).join('') : '<p class="muted">아직 선생님께 온 편지가 없어요.</p>') + '</section>';
+  p.querySelectorAll('[data-re]').forEach(function (t) { t.oninput = function () { T.drafts[t.dataset.re] = t.value; }; });
+  p.querySelectorAll('[data-send]').forEach(function (b) {
+    b.onclick = function () {
+      var id = b.dataset.send, txt = (T.drafts[id] != null ? T.drafts[id] : (T.mail[id].re || '')).trim();
+      if (!txt) return toast('답장을 써 주세요.');
+      b.disabled = true;
+      sendReply(id, txt).then(function () { delete T.drafts[id]; toast(T.mail[id].fn + '에게 답장을 보냈어요 ✉️'); }, function (e) { b.disabled = false; toast('보내지 못했어요: ' + (e.code || e.message)); });
+    };
+  });
+  $('mcopy').onclick = function () {
+    var txt = '아래는 초등학교 5학년 학생들이 크리스마스에 담임 선생님께 쓴 편지입니다. 담임 선생님이 되어 각 학생에게 따뜻한 답장을 써 주세요.\n' +
+      '- 편지 내용에 맞춰 구체적으로, 5학년이 읽기 쉬운 다정한 말투(반말 또는 존댓말 중 편한 말투, 학생 이름 부르기)로 3~5문장\n' +
+      '- 꼭 아래 형식 그대로, 번호마다 한 덩어리로 답해 주세요:\n[1] 답장 내용\n[2] 답장 내용\n\n' +
+      mailIds().map(function (id, i) { var L = T.mail[id]; return '[' + (i + 1) + '] 보낸 학생: ' + L.fn + '\n' + L.txt; }).join('\n\n');
+    navigator.clipboard.writeText(txt).then(function () { toast('편지 ' + mailIds().length + '통을 복사했어요. AI에게 붙여 넣어 답장 초안을 받아 보세요.'); }, function () { toast('복사하지 못했어요.'); });
+  };
+  $('mpaste').onclick = function () {
+    modalT('<h3>📥 답장 초안 붙여넣기</h3><p class="muted small">[1] 답장… [2] 답장… 형식의 글을 붙여 넣으면 번호에 맞는 칸이 채워져요. 보내기 전에 꼭 읽어 보고 고쳐 주세요.</p>' +
+      '<textarea id="pall" rows="12" style="width:100%"></textarea><div class="row end"><button class="btn ghost" data-x>취소</button><button class="btn red" id="pok">칸 채우기</button></div>', function (m) {
+      m.querySelector('#pok').onclick = function () {
+        var ids = mailIds(), n = 0;
+        m.querySelector('#pall').value.split(/\n?\s*\[(\d+)\]\s*/).forEach(function (part, i, arr) {
+          if (i % 2 === 1) { var k = Number(part) - 1, body = (arr[i + 1] || '').trim(); if (ids[k] && body) { T.drafts[ids[k]] = body.slice(0, 600); n++; } }
+        });
+        m.remove(); render(); toast(n + '칸을 채웠어요. 읽어 보고 보내 주세요.');
+      };
+    });
+  };
+  $('msendall').onclick = function () {
+    var ids = mailIds().filter(function (id) { var d = T.drafts[id]; return d != null && d.trim() && d.trim() !== T.mail[id].re; });
+    if (!ids.length) return toast('새로 채운 답장이 없어요.');
+    if (!confirm('답장 ' + ids.length + '통을 보낼까요? 모두 읽어 보셨나요?')) return;
+    ids.reduce(function (pr, id) { return pr.then(function () { return sendReply(id, T.drafts[id].trim()).then(function () { delete T.drafts[id]; }); }); }, Promise.resolve())
+      .then(function () { toast(ids.length + '통을 보냈어요 ✉️'); render(); }, function () { toast('일부를 보내지 못했어요. 다시 눌러 주세요.'); });
+  };
+  $('mpdf').onclick = function () {
+    var sent = {}; mailIds().forEach(function (id) { var L = T.mail[id]; if (L.re) sent[id] = { to: L.from, tn: L.fn, txt: L.re, at: L.reAt || L.at }; });
+    toast('PDF를 만드는 중이에요…', 4000);
+    buildGiftPDF({ teacher: true, cls: T.meta ? T.meta.name : '', who: TEACHER_NAME, items: T.items, inbox: T.mail, sent: sent })
+      .then(function (pdf) { saveGiftPDF(pdf, (T.meta ? T.meta.name : '') + ' 선생님 우편함.pdf'); }, function () { toast('PDF를 만들지 못했어요.'); });
+  };
+}
+/** 답장 보내기: 학생 편지함에 r{id}로 → 봉투 표시 → 원래 편지에 re 기록 */
+function sendReply(id, txt) {
+  var L = T.mail[id], P = 'classes/' + T.c + '/', rid = 'r' + id;
+  var up = {};
+  up['letters/' + L.from + '/' + rid] = { from: TEACHER_NO, fn: TEACHER_NAME, txt: txt, at: FB.ts() };
+  up['letters/' + TEACHER_NO + '/' + id + '/re'] = txt;
+  up['letters/' + TEACHER_NO + '/' + id + '/reAt'] = FB.ts();
+  up['letters/' + TEACHER_NO + '/' + id + '/read'] = true;
+  return FB.update(P, up).then(function () { return FB.set(P + 'mailbox/' + L.from + '/' + rid, { at: FB.ts() }).catch(function () {}); });
+}
+/** 교사 화면용 작은 창 */
+function modalT(html, wire) {
+  var m = document.createElement('div'); m.className = 'tmodal';
+  m.innerHTML = '<div class="tbox">' + html + '</div>';
+  m.addEventListener('click', function (e) { if (e.target === m || e.target.hasAttribute('data-x')) m.remove(); });
+  document.body.appendChild(m); wire(m);
+}
+
 /* 설정·주소 */
 function renderSet(p) {
   var m = T.meta || {}, L = m.lim || {};
@@ -200,6 +292,7 @@ function renderSet(p) {
     tog('open', '작품 제출 열기', '끄면 학생이 새로 올리거나 뺄 수 없어요.', m.open === true) +
     tog('letters', '편지 보내기 켜기', '끄면 새 편지를 못 보내요. 받은 편지는 계속 읽을 수 있어요.', m.letters === true) +
     tog('locked', '트리 잠그기 (감상 모드)', '켜면 모든 제출이 멈추고 트리가 그대로 고정돼요.', m.locked === true) +
+    tog('pdf', '📕 선물 PDF 만들기 켜기', '학생이 광장 트리·오너먼트·카드·자기가 주고받은 편지를 PDF로 만들 수 있어요.', m.pdf !== false) +
     '<h3>한 사람이 낼 수 있는 개수</h3><div class="lims">' + ['orn', 'gift', 'card', 'stk'].map(function (t) {
       return '<label>' + KINDS[t].ico + ' ' + KINDS[t].name + '<input type="number" min="0" max="9" data-lim="' + t + '" value="' + (L[t] != null ? L[t] : KINDS[t].max) + '"></label>';
     }).join('') + '</div></section>' +

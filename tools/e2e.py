@@ -24,6 +24,9 @@ try:
     TH='/tmp/three/node_modules/three/'
     if _os.path.isdir(TH): pg.route('**/npm/three@*/**', lambda r: r.fulfill(path=TH+_re.search(r'three@[\d.]+/(.*)$', r.request.url).group(1), content_type='text/javascript'))
     else: pg.route('**/npm/three@*/**', lambda r: r.abort())
+    PL='/tmp/pdflibs/node_modules/'
+    pg.route('**/cdnjs.cloudflare.com/ajax/libs/html2canvas/**', lambda r: r.fulfill(path=PL+'html2canvas/dist/html2canvas.min.js', content_type='text/javascript'))
+    pg.route('**/cdnjs.cloudflare.com/ajax/libs/jspdf/**', lambda r: r.fulfill(path=PL+'jspdf/dist/jspdf.umd.min.js', content_type='text/javascript'))
     pg.route('**/__h.html', lambda r: r.fulfill(body=H, content_type='text/html'))
     pg.goto('http://localhost:8123/__h.html'); time.sleep(1.5)
     T=pg.frame_locator('#t')
@@ -89,6 +92,16 @@ try:
     pg.screenshot(path='s5_tv.png', clip={'x':1000,'y':904,'width':1000,'height':600})
     pg.frame_locator('#v').locator('#bMap').dispatch_event('click'); time.sleep(0.6); pg.screenshot(path='s5c_tvmap.png', clip={'x':1000,'y':904,'width':1000,'height':600})
     A.locator('.x').click()
+    # 🎓 A → 선생님 편지, 선생님 답장
+    A.locator('.tabs button[data-tab=home]').click(); time.sleep(0.3); A.locator('#write').click(); A.locator('#to').select_option('00')
+    A.locator('#ltxt').fill('선생님 1년 동안 재미있게 가르쳐 주셔서 감사합니다! 3D 마을 최고예요.'); A.locator('#reread').check(); A.locator('#lsend').click(); time.sleep(0.8)
+    print('names list has teacher?', A.locator('.nm[data-no="00"]').count())
+    T.locator('.ttabs button[data-t=mail]').click(); time.sleep(0.5)
+    print('teacher mail count', T.locator('.mailc').count())
+    T.locator('[data-re]').first.fill('민지야, 편지 고마워! 너의 반짝이는 오너먼트 덕분에 트리가 더 예뻐졌단다. 새해에도 지금처럼 웃자!')
+    T.locator('[data-send]').first.click(); time.sleep(0.8)
+    pg.screenshot(path='s9_teacher_mail.png', clip={'x':0,'y':0,'width':1000,'height':900})
+    print('A got teacher reply:', pg.frame(url=lambda u:'uid=A' in u).evaluate("Object.values(S.inbox).filter(l=>l.from==='00').length"))
     B.locator('.tabs button[data-tab=map]').click(); time.sleep(0.3); B.locator('.vcard[data-v="01"]').click(); time.sleep(0.4)
     print('B visits A: sealed envs', B.locator('.venv.sealed').count(), 'gifts', B.locator('.vgift').count())
     pg.screenshot(path='s5b_visit.png', clip={'x':1000,'y':904,'width':1000,'height':900})
@@ -153,6 +166,11 @@ try:
     pg.screenshot(path='w5_letter.png', clip={'x':1000,'y':0,'width':1000,'height':900})
     fa.locator('#modal [data-close]').last.click(); pg.wait_for_timeout(300)
     fa.locator('.w3b[data-a="2d"]').click(); pg.wait_for_timeout(500); print('2D switch, wrap gone:', fa.locator('#w3wrap').count()==0)
+    # 📕 A 선물 PDF
+    A.locator('.tabs button[data-tab=home]').click(); time.sleep(0.4); A.locator('#gpdf').click()
+    A.locator('#popen').wait_for(timeout=120000)
+    with pg.expect_download(timeout=60000) as dl: A.locator('#popen').click()
+    dl.value.save_as('w9_gift.pdf'); print('PDF saved')
     br.close()
 finally:
   srv.terminate()

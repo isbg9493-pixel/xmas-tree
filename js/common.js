@@ -62,6 +62,11 @@ function fbFail(err) {
  *  트리 그림(img/tree.png, 800×1000)은 판 높이의 92%, 위에서 4% 자리, 가운데.
  *  그림 안에서 실제 나무가 있는 곳: 꼭대기(400,180) ~ 아래 끝(y 900), 아래 반폭 380
  * ──────────────────────────────────────────────────────────── */
+/** 🎓 선생님 집: 명단의 '00'번은 선생님(학생들이 편지를 보낼 수 있는 선생님 마을). 로그인 이름 목록에는 안 나온다 */
+var TEACHER_NO = '00', TEACHER_NAME = '선생님';
+function stuNos(roster) { return Object.keys(roster || {}).filter(function (no) { return no !== TEACHER_NO; }).sort(); }
+function noLabel(no) { return no === TEACHER_NO ? '🎓' : Number(no) + '.'; }
+
 var BOARD = { W: 1920, H: 1080 };
 var TREE = (function () {
   var h = BOARD.H * 0.92, w = h * 0.8;

@@ -148,3 +148,8 @@ body{background:linear-gradient(180deg,#e7f1ea 0%,#f6f9f7 60%)}
 @media (max-width: 700px) { .w3b { padding: 8px 10px; font-size: 13px; } .w3top b { font-size: 14px; } }
 
 .faces{gap:6px;flex-wrap:wrap}
+
+/* 🎓 선생님 편지·📕 PDF */
+.paper.read.teacher{background-color:#fff3cf;border-color:#d4a017}
+.paper .tlabel{margin:0 0 4px;font-weight:900;color:#9a6b00}
+.pdfwait{text-align:center;padding:10px 6px}.pdfwait .big{font-size:56px}

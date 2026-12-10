@@ -15,6 +15,7 @@
 | `tree.html` + `js/tree.js` + `css/tree.css` | 교실 TV (`?c=학급코드`, `&2d=1`이면 2D 강제). **👪 `&view=1` = 학부모 감상 페이지**(입장 QR 없음, mailbox 구독 안 함 → 편지 봉투 수·도착 소식 없음), `&nm=0`이면 이름을 '3번'처럼 가림(`maskItems`/`maskRoster`). 교사 설정·주소 탭에 주소 복사. WebGL이 되면 3D 광장·3D 마을 지도(카메라가 하늘로), 안 되면 2D. 광장 트리: 새 작품이 떨어지며 걸림·반짝·종소리·배너, 눈 / 🗺 마을 지도: 트리 둘레에 집들, 💌·🎁 수, 배달·편지 도착 배너 |
 | `teacher.html` + `js/teacher.js` + `css/teacher.css` | 교사. 비밀번호 → 학급 만들기 → 명단·학생 비밀번호 초기화 / 작품 관리 / 편지 신고 / 설정·주소 |
 | `setup.html` + `js/setup.js` + `css/setup.css` | 다른 학교 선생님용 Firebase 연결 안내 (골든벨과 같은 흐름) |
+| `js/giftpdf.js` | 📕 **크리스마스 선물 PDF** `buildGiftPDF`: 표지(광장 트리 캔버스 그림)·우리 반 오너먼트·카드(공통) + 받은/보낸 편지(편지지 모양, 선생님 답장은 금색·내 편지와 짝). 쪽을 HTML로 그려 html2canvas→jsPDF(CDN, 누를 때 불러옴). **편지는 본인 기기에서만** 만들 수 있으므로 학생 화면(내 마을·3D HUD)에서 만든다. 교사는 우편함 PDF(`teacher:true`). |
 | `js/common.js` | 공통: fbReady·toast·store·esc, **트리 판 좌표(BOARD/TREE)**, 종류(KINDS)·스티커·카드 색, `zoneOK`, `itemHTML`, `boardSkeleton`, **그림 손질 `prepImage`**, 효과음, **마을 `villageHTML`·`houseSVG`·봉투/선물 자리(ENV_SLOTS/GIFT_SLOTS)**, **고운 말 점검 `badWord`** |
 | `js/fb.js` | Firebase 연결(모듈). 다른 파일은 SDK 대신 `window.FB`만 쓴다 (골든벨 fb.js와 같음, 저장 키만 `xt_fb`) |
 | `js/config.js` | `DEFAULT_FB` 연결 코드 (비밀 아님) |
@@ -34,7 +35,8 @@
       → 선물은 (올릴 때 또는 '내가 올린 것'에서) 친구 마을로도 배달 — 광장 트리에선 안 사라짐, 선물 하나당 3명까지(GIFT_SEND_MAX)
       → 🏡 내 마을: 받은 편지 봉투(눌러서 읽기, 나만)·받은 선물 / 🗺 마을 구경: 친구 마을 → 편지 쓰기·선물 보내기
       카드 = 학급 전체에게 하는 말(광장, 모두 봄) / 편지 = 한 친구에게(받는 사람만). 편지는 예절 안내 + badWord 점검 + '다시 읽었어요' 체크 후 보냄
-설정 상태(meta): open(제출 열림) · letters(편지 보내기) · locked(감상 모드: 모든 제출 멈춤) · lim(종류별 개수)
+설정 상태(meta): open(제출 열림) · letters(편지 보내기) · locked(감상 모드: 모든 제출 멈춤) · lim(종류별 개수) · pdf(선물 PDF, false일 때만 숨김)
+교사 💌 선생님 우편함: 학생이 🎓 선생님께 보낸 편지 → 답장(하나씩/[AI 도우미용 복사]→AI 초안→[초안 한꺼번에 붙여넣기]→읽고 보내기) → 학생 마을 금색 봉투
 ```
 - 자리 규칙(`zoneOK`): 오너먼트=트리 가지 위(삼각형 안), 선물=트리 아래 눈밭(y ≥ 0.82), 카드·스티커=어디든(가장자리 제외).
 - 좌표는 판(16:9)에 대한 비율 x,y(0~1). 크기는 `KINDS[t].w`(판 너비 %) × `s`. 판 안 글자·크기는 `cqw` 단위.
@@ -47,12 +49,12 @@ secret/pin                         교사 비밀번호 (아무도 못 읽음)
 hosts/{uid}                        이 기기가 넣은 비밀번호 → 규칙이 secret/pin과 비교해 교사로 인정
 classList/{코드}                   {name, created}  교사만
 classes/{코드}/meta                {name, open, letters, locked, created, lim{orn,gift,card,stk}}  로그인한 누구나 읽기
-classes/{코드}/roster/{번호2자리}   {n:이름}  누구나 읽기, 교사만 쓰기
+classes/{코드}/roster/{번호2자리}   {n:이름}  누구나 읽기, 교사만 쓰기. **'00' = 🎓 선생님 집**(TEACHER_NO, 교사 화면이 자동 생성·명단 저장 때 유지, 학생 로그인 목록·교사 명단 표에서는 `stuNos`로 뺌)
 classes/{코드}/keys/{번호}          학생이 정한 비밀번호 4자리 — 아무도 못 읽음(교사도). 비어 있을 때만 학생이 쓸 수 있음, 교사는 지우기(초기화)만
 classes/{코드}/try/{uid}            학생이 넣은 비밀번호 (자기 것만)
 classes/{코드}/claim/{번호}         그 이름을 쓰는 기기 uid — try가 keys와 같을 때만 쓸 수 있음(기기 바꿔도 번호 알면 다시 잡힘). 교사 화면의 '비밀번호 정함 ✅'은 claim으로 판단
 classes/{코드}/items/{id}           {no,n,uid,t:orn|gift|card|stk,x,y,at, img|txt+c|e, s?, hid?, f?(오너먼트 방향 0앞·1오른쪽·2뒤·3왼쪽)}  만든 학생만 고치기·빼기(no·t·uid·hid는 못 바꿈)
-classes/{코드}/letters/{받는번호}/{id}  {from,fn,txt,at,read?}  🔒 받는 학생(claim)만 읽기. 교사도 못 읽음
+classes/{코드}/letters/{받는번호}/{id}  {from,fn,txt,at,read?}  🔒 받는 학생(claim)만 읽기. 교사도 못 읽음 — 예외: letters/00(선생님께 온 편지)은 교사만 읽음 {…, re?, reAt?}. 선생님 답장은 letters/{학생}/r{원래id} {from:'00', fn:'선생님'} (600자까지)
 classes/{코드}/sent/{보낸번호}/{id}     {to,tn,txt,at}  보낸 학생만
 classes/{코드}/reports/{id}         학생이 '선생님께 알리기'한 편지 사본 — 교사만 읽기
 classes/{코드}/deliv/{받는번호}/{id}   {from,fn,gid,img,at}  친구 마을로 배달된 선물(그림 사본) — 누구나 읽기. 보낸 학생이 자기 선물(gid가 자기 gift)일 때만 새로 쓰기, 교사는 지우기

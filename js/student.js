@@ -86,7 +86,7 @@ function showNames(msg) {
 }
 function renderNameList() {
   var box = $('names'); if (!box) return;
-  var nos = Object.keys(S.roster).sort();
+  var nos = stuNos(S.roster);   // 🎓 선생님(00)은 로그인 이름에서 뺀다
   if (!nos.length) { box.innerHTML = '<p class="muted">아직 선생님이 명단을 올리지 않았어요.</p>'; return; }
   box.innerHTML = nos.map(function (no) {
     var fresh = !S.claim[no];
@@ -369,7 +369,7 @@ function compose(t, editId) {
 function friendOptions(sel, exclude) {
   exclude = exclude || [];
   return Object.keys(S.roster).sort().filter(function (no) { return no !== S.me && exclude.indexOf(no) < 0; })
-    .map(function (no) { return '<option value="' + no + '"' + (no === sel ? ' selected' : '') + '>' + Number(no) + '. ' + esc(S.roster[no].n) + '</option>'; }).join('');
+    .map(function (no) { return '<option value="' + no + '"' + (no === sel ? ' selected' : '') + '>' + noLabel(no) + ' ' + esc(S.roster[no].n) + '</option>'; }).join('');
 }
 /** 이 선물을 이미 배달한 친구 번호들 */
 function giftSentTo(gid) {
@@ -433,6 +433,26 @@ function renderVillages() {
   if (S.tab === 'map') { if (S.visit) renderVisit(S.visit); else renderMap(); }
 }
 function lettersOn() { return S.meta && S.meta.letters === true; }
+function pdfOn() { return !S.meta || S.meta.pdf !== false; }
+
+/* ───────── 📕 크리스마스 선물 PDF (js/giftpdf.js) ─────────
+ *  광장 트리·오너먼트·카드(모두 공통) + 내가 받은/보낸 편지(나만). 이 기기 안에서 만든다(편지는 나만 읽을 수 있으니까). */
+function makePDF() {
+  if (!pdfOn()) return toast('지금은 선생님이 선물 PDF를 닫아 두었어요.');
+  if (!window.buildGiftPDF) return toast('잠시 후 다시 눌러 주세요.');
+  modal('<div class="pdfwait"><div class="big">📕</div><h3>나만의 크리스마스 선물 PDF를 만들고 있어요</h3><p class="muted" id="pstep">준비 중…</p><p class="muted small">광장 트리·우리 반 오너먼트·카드와 내가 주고받은 편지가 들어가요. 편지는 이 아이패드 안에서만 만들어져요.</p></div>');
+  buildGiftPDF({ cls: S.meta ? S.meta.name : '', who: myName(), items: S.items, inbox: S.inbox, sent: S.sent,
+    onStep: function (n, t) { var el = $('pstep'); if (el) el.textContent = n + ' / ' + t + '쪽 만드는 중…'; }
+  }).then(function (pdf) {
+    S.lastPDF = pdf;
+    modal('<div class="pdfwait"><div class="big">🎁</div><h3>다 만들었어요!</h3><p class="muted">[PDF 열기]를 누른 뒤 <b>공유 → 파일에 저장</b>으로 보관하거나 부모님께 보여 드려요.</p></div>' +
+      '<div class="row end"><button class="btn" data-close>닫기</button><button class="btn red big" id="popen">📕 PDF 열기</button></div>');
+    $('popen').onclick = function () { saveGiftPDF(pdf, myName() + '의 크리스마스 선물.pdf'); };
+  }, function (err) {
+    console.warn('PDF 실패', err);
+    modal('<h3>PDF를 만들지 못했어요</h3><p class="muted">인터넷 연결을 확인하고 다시 눌러 주세요.</p><div class="row end"><button class="btn" data-close>닫기</button></div>');
+  });
+}
 
 /* 🏡 내 마을 */
 function renderHome() {
@@ -441,7 +461,7 @@ function renderHome() {
   var sentIds = Object.keys(S.sent).sort(function (a, b) { return (S.sent[b].at || 0) - (S.sent[a].at || 0); });
   p.innerHTML =
     '<div class="vhead"><div><h2>🏡 ' + esc(myName()) + '네 마을</h2><p class="muted small">💌 받은 편지가 미니 트리에 걸려요. 눌러서 읽어요 — <b>나만</b> 열 수 있어요. 🎁 친구가 보낸 선물은 트리 아래에 놓여요.</p></div>' +
-    '<div class="row">' + (lettersOn() ? '<button class="btn red" id="write">✉️ 편지 쓰기</button>' : '') + '<button class="btn green" id="gsend">🎁 선물 보내기</button></div></div>' +
+    '<div class="row">' + (lettersOn() ? '<button class="btn red" id="write">✉️ 편지 쓰기</button>' : '') + '<button class="btn green" id="gsend">🎁 선물 보내기</button>' + (pdfOn() ? '<button class="btn gold" id="gpdf">📕 선물 PDF</button>' : '') + '</div></div>' +
     (lettersOn() ? '' : '<p class="state">⏸ 지금은 선생님이 편지 보내기를 닫아 두었어요. 받은 편지는 계속 읽을 수 있어요.</p>') +
     '<div class="vwrap">' + villageHTML(v) + '</div>' +
     '<p class="muted small center">받은 편지 ' + v.envs.length + '통 · 받은 선물 ' + v.gifts.length + '개</p>' +
@@ -452,6 +472,7 @@ function renderHome() {
     }).join('') : '<p class="muted">아직 보낸 편지가 없어요. 🗺 마을 구경에서 친구 마을에 놀러 가 편지를 써 보세요!</p>') + '</div>';
   if ($('write')) $('write').onclick = function () { writeLetter(''); };
   $('gsend').onclick = function () { sendGift('', ''); };
+  if ($('gpdf')) $('gpdf').onclick = makePDF;
   p.querySelectorAll('[data-env]').forEach(function (b) { b.onclick = function () { readLetter(b.dataset.env); }; });
   p.querySelectorAll('[data-gift]').forEach(function (b) { b.onclick = function () { showGift(S.me, b.dataset.gift); }; });
 }
@@ -527,13 +548,14 @@ function writeLetter(to) {
 function readLetter(id) {
   var L = S.inbox[id]; if (!L) return;
   if (!L.read) FB.update('classes/' + S.c + '/letters/' + S.me + '/' + id, { read: true }).catch(function () {});
-  modal('<div class="openenv pop"><div class="paper read"><p class="to">To. ' + esc(myName()) + '</p><p class="body">' + esc(L.txt).replace(/\n/g, '<br>') + '</p><p class="from">From. ' + esc(L.fn) + '</p><small class="muted">' + timeAgo(L.at) + '</small></div></div>' +
+  var fromT = L.from === TEACHER_NO;
+  modal('<div class="openenv pop"><div class="paper read' + (fromT ? ' teacher' : '') + '">' + (fromT ? '<p class="tlabel">🎓 선생님의 편지</p>' : '') + '<p class="to">To. ' + esc(myName()) + '</p><p class="body">' + esc(L.txt).replace(/\n/g, '<br>') + '</p><p class="from">From. ' + esc(L.fn) + '</p><small class="muted">' + timeAgo(L.at) + '</small></div></div>' +
     '<div class="row end">' +
-    '<button class="btn ghost sm" id="rep">🚨 선생님께 알리기</button>' +
+    (fromT ? '' : '<button class="btn ghost sm" id="rep">🚨 선생님께 알리기</button>') +
     (S.meta && S.meta.letters === true ? '<button class="btn green" id="ans">답장 쓰기</button>' : '') +
     '<button class="btn" data-close>닫기</button></div>');
   if ($('ans')) $('ans').onclick = function () { closeModal(); writeLetter(L.from); };
-  $('rep').onclick = function () {
+  if ($('rep')) $('rep').onclick = function () {
     if (!confirm('이 편지가 속상하거나 불편했나요?\n선생님께 이 편지를 보여 드릴까요?')) return;
     var rid = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     FB.set('classes/' + S.c + '/reports/' + rid, { to: S.me, tn: myName(), from: L.from, fn: L.fn, txt: L.txt, at: FB.ts(), lat: L.at || 0 })
@@ -552,7 +574,7 @@ function openWorld() {
   var wrap = document.createElement('div'); wrap.className = 'w3wrap'; wrap.id = 'w3wrap';
   wrap.innerHTML = '<p class="w3load" id="w3load">🎄 크리스마스 마을로 가는 중…</p>';
   document.body.appendChild(wrap);
-  Promise.all([import(new URL('js/world3d.js?v=20261210m', location.href).href), import(new URL('js/plaza3d.js?v=20261210m', location.href).href)]).then(function (mods) {
+  Promise.all([import(new URL('js/world3d.js?v=20261210o', location.href).href), import(new URL('js/plaza3d.js?v=20261210o', location.href).href)]).then(function (mods) {
     if (!$('w3wrap')) return;
     if (!mods[1].webglOK()) throw new Error('NO_WEBGL');
     S.w3 = mods[0].createWorld(wrap, {
@@ -566,7 +588,8 @@ function openWorld() {
       onSendGift: function (no) { sendGift('', no || ''); },
       onCard: function (it) { toast('💌 ' + it.n + ': ' + it.txt, 5000); },
       onEdit: editMine,
-      on2D: closeWorld
+      on2D: closeWorld,
+      onPdf: pdfOn() ? makePDF : null
     });
     var l = $('w3load'); if (l) l.remove();
   }).catch(function (e) {

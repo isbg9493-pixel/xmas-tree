@@ -21,7 +21,7 @@ function maskItems(items) {
 }
 function maskRoster(r) {
   if (!NONAME) return r || {};
-  var out = {}; Object.keys(r || {}).forEach(function (no) { out[no] = { n: Number(no) + '번' }; }); return out;
+  var out = {}; Object.keys(r || {}).forEach(function (no) { out[no] = { n: no === TEACHER_NO ? TEACHER_NAME : Number(no) + '번' }; }); return out;
 }
 var V = { p3: null, c: '', meta: null, items: {}, shown: {}, first: true, roster: {}, deliv: {}, mailbox: {}, seenD: null, seenM: null, view: 'plaza', names: store('xt_tv_names') !== false, queue: [], busy: false };
 

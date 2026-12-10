@@ -12,7 +12,7 @@
  *  화면 버튼·창(편지 읽기, 올리기 등)은 student.js가 맡고, 이 파일은 cb(콜백)로 알려 주기만 한다.
  */
 import * as THREE from 'three';
-import { buildOutdoor, makeRenderer, makeStar, makeBulbs, makeCanvasTex, roundRect, makeSnow, ROOF, FONT, HOUSE_S, TREE_R } from './plaza3d.js?v=20261210m';
+import { buildOutdoor, makeRenderer, makeStar, makeBulbs, makeCanvasTex, roundRect, makeSnow, ROOF, FONT, HOUSE_S, TREE_R } from './plaza3d.js?v=20261210o';
 
 const EYE = 1.6, SPEED = 7, WORLD_R = 46;
 
@@ -31,6 +31,7 @@ export function createWorld(host, cb) {
     '<button class="w3b gold" data-a="compose">🎨 작품 올리기</button>' +
     '<button class="w3b" data-a="write">✉️ 편지</button>' +
     '<button class="w3b" data-a="home">🏠 집으로</button>' +
+    (cb.onPdf ? '<button class="w3b" data-a="pdf">📕 선물 PDF</button>' : '') +
     '<button class="w3b ghost" data-a="2d">📋 2D 화면</button></div>' +
     '<button class="w3prompt hidden" id="w3prompt"></button>' +
     '<button class="w3exit" id="w3exit">🚪 밖으로 나가기</button>' +
@@ -45,6 +46,7 @@ export function createWorld(host, cb) {
     else if (a === 'write') cb.onWrite(mode === 'inside' && insideNo !== me ? insideNo : '');
     else if (a === 'home') enterHouse(me);
     else if (a === '2d') cb.on2D();
+    else if (a === 'pdf' && cb.onPdf) cb.onPdf();
   }));
   $h('w3exit').addEventListener('click', (e) => { e.stopPropagation(); goOutside(insideNo); });
   $h('w3prompt').addEventListener('click', (e) => { e.stopPropagation(); if (prompt && prompt.act) prompt.act(); });
