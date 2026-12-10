@@ -47,3 +47,6 @@ body.tv{background:#0b1a2e;color:#fff;height:100vh;overflow:hidden;display:flex;
 .mh small{display:inline-block;font-size:.9cqw;background:rgba(255,255,255,.9);color:var(--ink);border-radius:99px;padding:.05cqw .6cqw;white-space:nowrap}
 .mh.bounce{animation:hb 1.2s ease 2}
 @keyframes hb{0%,100%{transform:translate(-50%,-50%)}30%{transform:translate(-50%,-80%) scale(1.15)}60%{transform:translate(-50%,-50%) scale(.95)}}
+/* 🧊 3D 광장 */
+.p3{position:absolute;inset:8px;border-radius:14px;overflow:hidden;background:#0b1a2e}
+.p3 canvas.plaza3d{display:block;width:100%;height:100%;touch-action:none}

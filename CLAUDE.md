@@ -10,7 +10,8 @@
 | 파일 | 하는 일 |
 |---|---|
 | `index.html` + `js/student.js` + `css/student.css` | 학생(아이패드). 학급 코드 → 이름 → 비밀번호(처음엔 스스로 정함) → [🎄 광장] / [🏡 내 마을] / [🗺 마을 구경] |
-| `tree.html` + `js/tree.js` + `css/tree.css` | 교실 TV (`?c=학급코드`). 광장 트리: 새 작품이 떨어지며 걸림·반짝·종소리·배너, 눈 / 🗺 마을 지도: 트리 둘레에 집들, 💌·🎁 수, 배달·편지 도착 배너 |
+| `js/plaza3d.js` | 🧊 **3D 광장(three.js 0.160, CDN + importmap)**: 로우폴리 트리·별·반짝이 전구·블룸, 눈, 별 하늘, 둘레 마을 집(앞쪽 ±45°는 광장 입구로 비움), 학생 그림은 Sprite. 2D 좌표(x,y)→3D 자리 변환 `placeFor`. 끌어서 돌려 보기. TV는 자동, 학생은 [🧊 3D로 보기](보기 전용) |
+| `tree.html` + `js/tree.js` + `css/tree.css` | 교실 TV (`?c=학급코드`, `&2d=1`이면 2D 강제). WebGL이 되면 3D 광장·3D 마을 지도(카메라가 하늘로), 안 되면 2D. 광장 트리: 새 작품이 떨어지며 걸림·반짝·종소리·배너, 눈 / 🗺 마을 지도: 트리 둘레에 집들, 💌·🎁 수, 배달·편지 도착 배너 |
 | `teacher.html` + `js/teacher.js` + `css/teacher.css` | 교사. 비밀번호 → 학급 만들기 → 명단·학생 비밀번호 초기화 / 작품 관리 / 편지 신고 / 설정·주소 |
 | `setup.html` + `js/setup.js` + `css/setup.css` | 다른 학교 선생님용 Firebase 연결 안내 (골든벨과 같은 흐름) |
 | `js/common.js` | 공통: fbReady·toast·store·esc, **트리 판 좌표(BOARD/TREE)**, 종류(KINDS)·스티커·카드 색, `zoneOK`, `itemHTML`, `boardSkeleton`, **그림 손질 `prepImage`**, 효과음, **마을 `villageHTML`·`houseSVG`·봉투/선물 자리(ENV_SLOTS/GIFT_SLOTS)**, **고운 말 점검 `badWord`** |
@@ -68,9 +69,12 @@ classes/{코드}/mailbox/{받는번호}/{id} {at}  봉투 표시 — 누구나 �
 - 편지 보내기 순서: letters+sent(한 번의 update) → mailbox(봉투 표시, 규칙이 letters 존재 확인). 봉투에 보낸 사람·내용을 넣지 않는다.
 - 학생 비밀번호 저장 순서: try → keys(처음만) → claim. 규칙의 root는 쓰기 전 값이라 한 번의 update로 묶으면 claim이 거절된다 → 꼭 차례로.
 
+- 3D: 자리 고르기는 언제나 2D 판에서(정확하고 쉬움). 3D는 2D 좌표를 받아 보여 주기만 한다 → 좌표 규칙(BOARD/TREE)을 바꾸면 `plaza3d.js`의 `placeFor`도 함께 고친다.
+- 3D 글자(이름표·카드·마을 간판)는 캔버스로 그린 그림. 흰색이 블룸에 번지지 않게 SpriteMaterial color를 0xe6e6e6으로 살짝 낮춰 둔다.
+
 ### 검증 (푸시 전)
 1. `node --check js/*.js` + 규칙 JSON 파싱
-2. `cd tools && python3 e2e.py` — 가짜 Firebase(`tools/fakefb.js`)로 교사1·학생2·TV1을 한 화면(iframe)에 띄워 전체 흐름 시험 (Playwright). 비밀번호 정하기(다름·쉬운 번호 거절), 다른 기기 틀린 비밀번호 거절, **교사 keys 읽기 거절**, 올리기 4종(선물은 친구 마을로 배달), 편지(나쁜 말·다시 읽기 체크 거절 → 보내기 → 받는 학생 마을 봉투 → 읽기·신고), 친구 마을 구경 시 봉투 봉인, **다른 학생이 남의 편지함 읽기 → 거절**, ERRORS: [] 확인
+2. `cd tools && python3 e2e.py` (3D까지 보려면 먼저 `npm i three@0.160.0 --prefix /tmp/three` — CDN이 막힌 환경에서 로컬 사본으로 돌림) — 가짜 Firebase(`tools/fakefb.js`)로 교사1·학생2·TV1을 한 화면(iframe)에 띄워 전체 흐름 시험 (Playwright). 비밀번호 정하기(다름·쉬운 번호 거절), 다른 기기 틀린 비밀번호 거절, **교사 keys 읽기 거절**, 올리기 4종(선물은 친구 마을로 배달), 편지(나쁜 말·다시 읽기 체크 거절 → 보내기 → 받는 학생 마을 봉투 → 읽기·신고), 친구 마을 구경 시 봉투 봉인, **다른 학생이 남의 편지함 읽기 → 거절**, ERRORS: [] 확인
 
 ## 5. 엣지케이스 (처리됨)
 - 처음 정할 때: 두 번 넣은 번호가 다르면·0000/1234 같은 쉬운 번호면 거절 / 그사이 다른 기기가 먼저 정했으면 '비밀번호 넣기'로 바뀜

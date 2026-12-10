@@ -55,10 +55,10 @@ function openClass(c) {
       if (S.me && S.claim[S.me] !== FB.uid) { var was = S.me; S.me = ''; stopLetters(); store('xt_me_' + S.c, null); showNames('다른 기기에서 ' + (S.roster[was] ? S.roster[was].n : '') + ' 이름으로 들어갔어요. 이 기기에서 다시 하려면 비밀번호를 넣어 주세요.'); return; }
       refresh();
     }));
-    S.offs.push(FB.on('classes/' + c + '/items', function (it) { S.items = it || {}; if (S.me) { renderBoard(); renderMine(); renderActions(); } }));
+    S.offs.push(FB.on('classes/' + c + '/items', function (it) { S.items = it || {}; if (S.p3) S.p3.setItems(S.items, { animate: true }); if (S.me) { renderBoard(); renderMine(); renderActions(); } }));
     // 마을: 배달된 선물(누구나 봄)과 봉투 표시(내용 없음, 누구나 봄)
-    S.offs.push(FB.on('classes/' + c + '/deliv', function (d) { S.deliv = d || {}; if (S.me) { renderVillages(); renderMine(); } }));
-    S.offs.push(FB.on('classes/' + c + '/mailbox', function (m) { S.mailbox = m || {}; if (S.me) renderVillages(); }));
+    S.offs.push(FB.on('classes/' + c + '/deliv', function (d) { S.deliv = d || {}; if (S.p3) S.p3.setVillages(S.roster, S.mailbox, S.deliv); if (S.me) { renderVillages(); renderMine(); } }));
+    S.offs.push(FB.on('classes/' + c + '/mailbox', function (m) { S.mailbox = m || {}; if (S.p3) S.p3.setVillages(S.roster, S.mailbox, S.deliv); if (S.me) renderVillages(); }));
     var saved = store('xt_me_' + c);
     FB.get('classes/' + c + '/claim').then(function (cl) {
       if (saved && cl && cl[saved] === FB.uid) { S.me = saved; enterHome(); } else showNames();
@@ -153,6 +153,7 @@ function enterHome() {
     '<button data-tab="map">🗺 마을 구경</button></nav></header>' +
     '<main id="pPlaza" class="pane">' +
     '<div class="state hidden" id="state"></div>' +
+    '<div class="row between plazahead"><b>🎄 우리 반 광장 트리</b><button class="btn gold sm" id="b3d">🧊 3D로 보기</button></div>' +
     '<div class="board mini" id="board"></div>' +
     '<div class="acts" id="acts"></div>' +
     '<h3 class="sec">내가 올린 것</h3><div class="mine" id="mine"></div>' +
@@ -161,6 +162,7 @@ function enterHome() {
     '<main id="pMap" class="pane hidden"></main>';
   app().querySelectorAll('.tabs button').forEach(function (b) { b.onclick = function () { goTab(b.dataset.tab); }; });
   $('board').innerHTML = boardSkeleton();
+  $('b3d').onclick = open3D;
   renderHead(); renderBoard(); renderActions(); renderMine();
   // 편지: 받은 편지는 내 이름(claim)이 이 기기일 때만 읽힌다
   stopLetters();
@@ -491,6 +493,25 @@ function readLetter(id) {
       .then(function () { toast('선생님께 알렸어요. 혼자 고민하지 않아도 돼요.'); }, function () { toast('알리지 못했어요. 선생님께 직접 말씀드려 주세요.'); });
   };
 }
+
+/* ───────── 🧊 3D로 보기 (보기 전용 — 자리 고르기는 2D 판에서) ───────── */
+function open3D() {
+  var ov = document.createElement('div'); ov.className = 'p3ov'; ov.id = 'p3ov';
+  ov.innerHTML = '<div class="p3host" id="p3host"></div><div class="p3bar"><button class="btn sm" id="p3map">🗺 마을 지도</button><button class="btn sm red" id="p3x">닫기 ✕</button></div><p class="p3msg" id="p3msg">3D 광장을 불러오는 중…</p>';
+  document.body.appendChild(ov);
+  var view = 'plaza';
+  $('p3x').onclick = close3D;
+  import('./plaza3d.js?v=20261210f').then(function (m) {
+    if (!$('p3ov')) return;
+    if (!m.webglOK()) throw new Error('NO_WEBGL');
+    S.p3 = m.createPlaza($('p3host'), { names: true, onCard: function (it) { toast('💌 ' + it.n + ': ' + it.txt, 5000); } });
+    S.p3.setItems(S.items, { animate: false });
+    S.p3.setVillages(S.roster, S.mailbox, S.deliv);
+    $('p3msg').classList.add('hidden');
+    $('p3map').onclick = function () { view = view === 'plaza' ? 'map' : 'plaza'; S.p3.setView(view); this.textContent = view === 'plaza' ? '🗺 마을 지도' : '🎄 광장 트리'; };
+  }).catch(function () { var m = $('p3msg'); if (m) m.textContent = '이 기기에서는 3D를 열 수 없어요. 2D 트리로 봐 주세요.'; });
+}
+function close3D() { if (S.p3) { try { S.p3.dispose(); } catch (e) {} S.p3 = null; } var o = $('p3ov'); if (o) o.remove(); }
 
 /* ───────── 창(모달) ───────── */
 function modal(html) {

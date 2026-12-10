@@ -5,12 +5,14 @@
  *  - 그 뒤 새로 들어온 작품은 위에서 내려와 흔들리며 걸린다 + 반짝 + 종소리 + "○○의 오너먼트가 걸렸어요!"
  *  - 카드를 누르면 크게 보기, 눈 내리기, 이름표 켜기/끄기, 학생 입장 QR, 전체 화면
  *  - 숨긴 작품(hid)은 그리지 않는다. 편지는 TV에 절대 나오지 않는다(읽을 권한도 없음).
+ *  - 🧊 3D 광장(js/plaza3d.js, three.js): WebGL이 되면 광장·마을 지도를 3D로 보여 준다(지도 = 카메라가 하늘로). 안 되면 2D 그대로.
+ *    주소에 ?2d=1 을 붙이면 2D로 강제. 2D 판은 숨겨 둔 채 계속 돌려 배너·소리·순서 처리에 쓴다.
  *  - 🗺 마을 지도: 가운데 광장 트리 둘레에 학생 마을(집)이 빙 둘러 있다. 집마다 💌 봉투 수 · 🎁 받은 선물 수
  *    선물이 배달되거나 편지가 도착하면 배너 + (지도에서) 그 집이 통통 튄다. 편지 내용·보낸 사람은 나오지 않는다.
  */
 'use strict';
 
-var V = { c: '', meta: null, items: {}, shown: {}, first: true, roster: {}, deliv: {}, mailbox: {}, seenD: null, seenM: null, view: 'plaza', names: store('xt_tv_names') !== false, queue: [], busy: false };
+var V = { p3: null, c: '', meta: null, items: {}, shown: {}, first: true, roster: {}, deliv: {}, mailbox: {}, seenD: null, seenM: null, view: 'plaza', names: store('xt_tv_names') !== false, queue: [], busy: false };
 
 fbReady.then(start, fbFail);
 
@@ -33,14 +35,16 @@ function start() {
   FB.on('classes/' + c + '/mailbox', function (m) { V.mailbox = m || {}; newsMail(); renderMap(); });
   $('bMap').onclick = function () {
     V.view = V.view === 'plaza' ? 'map' : 'plaza';
-    $('board').classList.toggle('hidden', V.view !== 'plaza'); $('map').classList.toggle('hidden', V.view !== 'map');
+    if (V.p3) V.p3.setView(V.view);
+    else { $('board').classList.toggle('hidden', V.view !== 'plaza'); $('map').classList.toggle('hidden', V.view !== 'map'); }
     $('bMap').textContent = V.view === 'plaza' ? '🗺 마을 지도' : '🎄 광장 트리';
     renderMap();
   };
   var url = pageURL('index.html', { c: c });
   $('qrUrl').textContent = '학급 코드 ' + c;
   try { new QRCode($('qr'), { text: url, width: 150, height: 150, correctLevel: QRCode.CorrectLevel.M }); } catch (e) {}
-  $('bName').onclick = function () { V.names = !V.names; store('xt_tv_names', V.names); $('board').classList.toggle('names', V.names); };
+  $('bName').onclick = function () { V.names = !V.names; store('xt_tv_names', V.names); $('board').classList.toggle('names', V.names); if (V.p3) V.p3.setNames(V.names); };
+  if (window.createPlaza) start3D(); else window.addEventListener('plaza3d-ready', start3D, { once: true });
   $('bQr').onclick = function () { $('join').classList.toggle('hidden'); };
   $('bFull').onclick = function () { var d = document.documentElement; if (!document.fullscreenElement) (d.requestFullscreen || d.webkitRequestFullscreen || function () {}).call(d); else document.exitFullscreen(); };
   $('bSound').onclick = function () { SFX.unlock(); SFX.chime(); $('bSound').classList.add('on'); $('bSound').textContent = '🔔 소리 켜짐'; };
@@ -70,6 +74,7 @@ function sync() {
     if (V.first) layer.insertAdjacentHTML('beforeend', itemHTML(id, V.items[id], { name: true }));
     else V.queue.push(id);
   });
+  if (V.p3) V.p3.setItems(V.items, { animate: !V.first });
   if (V.first) { V.first = false; reorder(); }
   count();
   pump();
@@ -147,6 +152,7 @@ function snow() {
 /* ── 🗺 마을 지도: 광장 트리 둘레에 집을 타원으로 배치 ── */
 function cnt(obj) { return Object.keys(obj || {}).length; }
 function renderMap(bounce) {
+  if (V.p3) { V.p3.setVillages(V.roster, V.mailbox, V.deliv); if (bounce) V.p3.bounceHouse(bounce); return; }
   var m = $('map'); if (!m || V.view !== 'map') return;
   var nos = Object.keys(V.roster).sort(), n = nos.length || 1;
   var html = '<div class="sky"></div><div class="ground"></div>' +
@@ -167,7 +173,7 @@ function newsDeliv() {
     if (V.seenD[k]) return;
     var to = k.split('/')[0], d = f[k];
     say('🎁 <b>' + esc(d.fn) + '</b> → <b>' + esc(V.roster[to] ? V.roster[to].n : '') + '</b> 마을로 선물 배달!');
-    if (V.view === 'map') renderMap(to);
+    if (V.view === 'map' || V.p3) renderMap(to);
   });
   V.seenD = f;
 }
@@ -177,7 +183,7 @@ function newsMail() {
     if (V.seenM[k]) return;
     var to = k.split('/')[0];
     say('💌 <b>' + esc(V.roster[to] ? V.roster[to].n : '') + '</b> 마을 트리에 편지가 도착했어요!');
-    if (V.view === 'map') renderMap(to);
+    if (V.view === 'map' || V.p3) renderMap(to);
   });
   V.seenM = f;
 }
@@ -185,4 +191,20 @@ function say(html) {
   var b = $('banner'); b.innerHTML = html;
   b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
   SFX.soft();
+}
+
+/* ── 🧊 3D 광장 켜기: 2D 판·지도는 숨기고(계속 돌림) 3D 장면을 띄운다 ── */
+function start3D() {
+  if (V.p3 || !window.createPlaza || !V.c) return;
+  try {
+    $('p3').classList.remove('hidden');
+    V.p3 = window.createPlaza($('p3'), { names: V.names, onCard: bigCard });
+    $('board').classList.add('hidden'); $('map').classList.add('hidden');
+    V.p3.setItems(V.items, { animate: false });
+    V.p3.setVillages(V.roster, V.mailbox, V.deliv);
+    if (V.view === 'map') V.p3.setView('map');
+  } catch (e) {
+    console.warn('3D 광장을 켜지 못해 2D로 보여 줘요', e);
+    V.p3 = null; $('p3').classList.add('hidden'); $('board').classList.toggle('hidden', V.view !== 'plaza'); $('map').classList.toggle('hidden', V.view !== 'map');
+  }
 }

@@ -12,13 +12,18 @@ H='''<html><body style="margin:0;display:grid;grid-template-columns:1fr 1fr;gap:
 errs=[]
 try:
   with sync_playwright() as p:
-    br=p.chromium.launch()
+    br=p.chromium.launch(args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
     pg=br.new_page(viewport={'width':2000,'height':1600})
     pg.on('console', lambda m: errs.append(m.text) if m.type=='error' else None)
     pg.on('pageerror', lambda e: errs.append('PAGEERR '+str(e)))
     pg.route('**/js/fb.js*', lambda r: r.fulfill(body=FAKE, content_type='text/javascript'))
     pg.route('**/qrcode.min.js', lambda r: r.fulfill(body=QR, content_type='text/javascript'))
     pg.route('**/pretendard*', lambda r: r.fulfill(body='', content_type='text/css'))
+    # three.js: 시험 환경에서 CDN이 막혀 있으면 로컬 사본(npm i three@0.160.0 --prefix /tmp/three)을 쓰고, 없으면 2D로 떨어지는지 본다
+    import re as _re, os as _os
+    TH='/tmp/three/node_modules/three/'
+    if _os.path.isdir(TH): pg.route('**/npm/three@*/**', lambda r: r.fulfill(path=TH+_re.search(r'three@[\d.]+/(.*)$', r.request.url).group(1), content_type='text/javascript'))
+    else: pg.route('**/npm/three@*/**', lambda r: r.abort())
     pg.route('**/__h.html', lambda r: r.fulfill(body=H, content_type='text/html'))
     pg.goto('http://localhost:8123/__h.html'); time.sleep(1.5)
     T=pg.frame_locator('#t')
@@ -90,4 +95,4 @@ try:
     br.close()
 finally:
   srv.terminate()
-print('ERRORS:', [e for e in errs if 'favicon' not in e][:20])
+print('ERRORS:', [e for e in errs if 'favicon' not in e and 'GL Driver' not in e][:20])
