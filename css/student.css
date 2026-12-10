@@ -119,3 +119,30 @@ body{background:linear-gradient(180deg,#e7f1ea 0%,#f6f9f7 60%)}
 .p3bar{position:absolute;top:12px;right:12px;display:flex;gap:8px;z-index:2}
 .p3msg{position:absolute;left:0;right:0;top:45%;text-align:center;color:#fff;font-size:18px}
 .between{justify-content:space-between}
+
+/* ───────── 🧊 3D 마을 (world3d.js) ─────────
+ * 창(모달 2000)·알림(3000)이 3D 위에 뜨도록 1500에 둔다. HUD는 3D 조작을 막지 않게 pointer-events:none, 버튼만 auto */
+.w3wrap { position: fixed; inset: 0; z-index: 1500; background: #0b1a33; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; }
+.w3wrap canvas { display: block; width: 100% !important; height: 100% !important; }
+.w3load { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; margin: 0; color: #fff; font-size: 20px; font-weight: 700; text-align: center; padding: 20px; }
+.w3hud { position: absolute; inset: 0; pointer-events: none; font-family: inherit; }
+.w3hud button { pointer-events: auto; font-family: inherit; cursor: pointer; }
+.w3top { position: absolute; top: max(12px, env(safe-area-inset-top)); left: 14px; display: flex; gap: 8px; align-items: center; }
+.w3top b { background: rgba(10, 25, 50, .72); color: #fff; padding: 8px 14px; border-radius: 999px; font-size: 16px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.w3mail { background: #e53935; color: #fff; padding: 6px 12px; border-radius: 999px; font-weight: 800; font-size: 14px; box-shadow: 0 2px 8px rgba(0,0,0,.3); animation: w3pulse 1.6s ease-in-out infinite; }
+@keyframes w3pulse { 50% { transform: scale(1.08); } }
+.w3btns { position: absolute; top: max(12px, env(safe-area-inset-top)); right: 12px; display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; max-width: 70%; }
+.w3b { border: 0; border-radius: 14px; padding: 10px 14px; font-size: 15px; font-weight: 700; background: rgba(255,255,255,.92); color: #1b2a44; box-shadow: 0 3px 10px rgba(0,0,0,.25); }
+.w3b.gold { background: linear-gradient(#ffd54f, #f9a825); color: #4a2c00; }
+.w3b.ghost { background: rgba(10,25,50,.6); color: #fff; }
+.w3b:active, .w3prompt:active, .w3exit:active { transform: scale(.96); }
+.w3prompt { position: absolute; left: 50%; bottom: max(28px, env(safe-area-inset-bottom)); transform: translateX(-50%); border: 0; border-radius: 20px; padding: 16px 26px; font-size: 20px; font-weight: 800; background: linear-gradient(#66bb6a, #2e7d32); color: #fff; box-shadow: 0 6px 18px rgba(0,0,0,.35); white-space: nowrap; animation: w3bob 1.4s ease-in-out infinite; }
+.w3prompt:active { transform: translateX(-50%) scale(.96); }
+@keyframes w3bob { 50% { margin-bottom: 6px; } }
+.w3exit { position: absolute; right: 14px; bottom: max(22px, env(safe-area-inset-bottom)); border: 0; border-radius: 18px; padding: 14px 20px; font-size: 18px; font-weight: 800; background: linear-gradient(#8d6e63, #5d4037); color: #fff; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+.w3joy { position: absolute; left: 22px; bottom: max(22px, env(safe-area-inset-bottom)); width: 130px; height: 130px; border-radius: 50%; background: rgba(255,255,255,.18); border: 2px solid rgba(255,255,255,.45); pointer-events: auto; touch-action: none; }
+.w3knob { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; background: rgba(255,255,255,.85); box-shadow: 0 2px 8px rgba(0,0,0,.3); pointer-events: none; }
+.w3hint { position: absolute; left: 50%; top: 70px; transform: translateX(-50%); margin: 0; max-width: 86%; background: rgba(10,25,50,.78); color: #fff; padding: 10px 16px; border-radius: 14px; font-size: 15px; text-align: center; opacity: 0; transition: opacity .4s; }
+.w3hint.show { opacity: 1; }
+.w3hud .hidden { display: none !important; }
+@media (max-width: 700px) { .w3b { padding: 8px 10px; font-size: 13px; } .w3top b { font-size: 14px; } }

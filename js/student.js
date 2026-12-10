@@ -48,17 +48,17 @@ function openClass(c) {
     S.c = c; store('xt_c', c);
     stopAll();
     S.offs.push(FB.on('classes/' + c + '/meta', function (m) { S.meta = m; if (!m) return showCode('학급이 닫혔어요.'); refresh(); }));
-    S.offs.push(FB.on('classes/' + c + '/roster', function (r) { S.roster = r || {}; refresh(); }));
+    S.offs.push(FB.on('classes/' + c + '/roster', function (r) { S.roster = r || {}; refresh(); refreshWorld(); }));
     S.offs.push(FB.on('classes/' + c + '/claim', function (cl) {
       S.claim = cl || {};
       // 다른 기기가 내 이름을 비밀번호로 다시 가져가면 이 기기는 나간다
       if (S.me && S.claim[S.me] !== FB.uid) { var was = S.me; S.me = ''; stopLetters(); store('xt_me_' + S.c, null); showNames('다른 기기에서 ' + (S.roster[was] ? S.roster[was].n : '') + ' 이름으로 들어갔어요. 이 기기에서 다시 하려면 비밀번호를 넣어 주세요.'); return; }
       refresh();
     }));
-    S.offs.push(FB.on('classes/' + c + '/items', function (it) { S.items = it || {}; if (S.p3) S.p3.setItems(S.items, { animate: true }); if (S.me) { renderBoard(); renderMine(); renderActions(); } }));
+    S.offs.push(FB.on('classes/' + c + '/items', function (it) { S.items = it || {}; refreshWorld(); if (S.me) { renderBoard(); renderMine(); renderActions(); } }));
     // 마을: 배달된 선물(누구나 봄)과 봉투 표시(내용 없음, 누구나 봄)
-    S.offs.push(FB.on('classes/' + c + '/deliv', function (d) { S.deliv = d || {}; if (S.p3) S.p3.setVillages(S.roster, S.mailbox, S.deliv); if (S.me) { renderVillages(); renderMine(); } }));
-    S.offs.push(FB.on('classes/' + c + '/mailbox', function (m) { S.mailbox = m || {}; if (S.p3) S.p3.setVillages(S.roster, S.mailbox, S.deliv); if (S.me) renderVillages(); }));
+    S.offs.push(FB.on('classes/' + c + '/deliv', function (d) { S.deliv = d || {}; refreshWorld(); if (S.me) { renderVillages(); renderMine(); } }));
+    S.offs.push(FB.on('classes/' + c + '/mailbox', function (m) { S.mailbox = m || {}; refreshWorld(); if (S.me) renderVillages(); }));
     var saved = store('xt_me_' + c);
     FB.get('classes/' + c + '/claim').then(function (cl) {
       if (saved && cl && cl[saved] === FB.uid) { S.me = saved; enterHome(); } else showNames();
@@ -66,7 +66,7 @@ function openClass(c) {
   }).catch(function (e) { showCode('연결 오류: ' + (e.code || e.message)); });
 }
 
-function stopAll() { S.offs.forEach(function (f) { try { f(); } catch (e) {} }); S.offs = []; stopLetters(); }
+function stopAll() { if (S.w3) { try { S.w3.dispose(); } catch (e) {} S.w3 = null; var w = $('w3wrap'); if (w) w.remove(); } S.offs.forEach(function (f) { try { f(); } catch (e) {} }); S.offs = []; stopLetters(); }
 function stopLetters() { S.letOffs.forEach(function (f) { try { f(); } catch (e) {} }); S.letOffs = []; S.inbox = {}; S.sent = {}; }
 function refresh() {
   if (S.me) { renderHead(); renderActions(); renderVillages(); }
@@ -153,7 +153,7 @@ function enterHome() {
     '<button data-tab="map">🗺 마을 구경</button></nav></header>' +
     '<main id="pPlaza" class="pane">' +
     '<div class="state hidden" id="state"></div>' +
-    '<div class="row between plazahead"><b>🎄 우리 반 광장 트리</b><button class="btn gold sm" id="b3d">🧊 3D로 보기</button></div>' +
+    '<div class="row between plazahead"><b>🎄 우리 반 광장 트리</b><button class="btn gold sm" id="b3d">🧊 3D 마을로 가기</button></div>' +
     '<div class="board mini" id="board"></div>' +
     '<div class="acts" id="acts"></div>' +
     '<h3 class="sec">내가 올린 것</h3><div class="mine" id="mine"></div>' +
@@ -162,13 +162,14 @@ function enterHome() {
     '<main id="pMap" class="pane hidden"></main>';
   app().querySelectorAll('.tabs button').forEach(function (b) { b.onclick = function () { goTab(b.dataset.tab); }; });
   $('board').innerHTML = boardSkeleton();
-  $('b3d').onclick = open3D;
+  $('b3d').onclick = openWorld;
   renderHead(); renderBoard(); renderActions(); renderMine();
   // 편지: 받은 편지는 내 이름(claim)이 이 기기일 때만 읽힌다
   stopLetters();
-  S.letOffs.push(FB.on('classes/' + S.c + '/letters/' + S.me, function (v) { S.inbox = v || {}; renderVillages(); }, function () {}));
+  S.letOffs.push(FB.on('classes/' + S.c + '/letters/' + S.me, function (v) { S.inbox = v || {}; renderVillages(); refreshWorld(); }, function () {}));
   S.letOffs.push(FB.on('classes/' + S.c + '/sent/' + S.me, function (v) { S.sent = v || {}; renderVillages(); }, function () {}));
   goTab(S.tab || 'plaza');
+  if (want3D()) openWorld();   // 처음엔 3D 마을(내 집 안)에서 시작
 }
 function goTab(t) {
   S.tab = t; if (t !== 'map') S.visit = '';
@@ -309,6 +310,7 @@ function compose(t) {
     if (t === 'stk') it.e = C.e;
     FB.set('classes/' + S.c + '/items/' + id, it).then(function () {
       closeModal();
+      if (S.w3) setTimeout(function () { S.w3.showOnTree(); }, 150);   // 3D: 광장 트리 앞에서 내 작품이 걸리는 걸 본다
       if (gto) return deliver(id, C.img, gto).then(function () { toast('광장 트리에 걸고 ' + S.roster[gto].n + ' 마을로도 배달했어요 🎁'); }, function () { toast('트리에는 걸었는데 배달은 못 했어요. 내가 올린 것에서 다시 보내 주세요.'); });
       toast('트리에 걸었어요! 교실 화면을 보세요 ✨');
     }).catch(function (e) {
@@ -494,24 +496,54 @@ function readLetter(id) {
   };
 }
 
-/* ───────── 🧊 3D로 보기 (보기 전용 — 자리 고르기는 2D 판에서) ───────── */
-function open3D() {
-  var ov = document.createElement('div'); ov.className = 'p3ov'; ov.id = 'p3ov';
-  ov.innerHTML = '<div class="p3host" id="p3host"></div><div class="p3bar"><button class="btn sm" id="p3map">🗺 마을 지도</button><button class="btn sm red" id="p3x">닫기 ✕</button></div><p class="p3msg" id="p3msg">3D 광장을 불러오는 중…</p>';
-  document.body.appendChild(ov);
-  var view = 'plaza';
-  $('p3x').onclick = close3D;
-  import('./plaza3d.js?v=20261210f').then(function (m) {
-    if (!$('p3ov')) return;
-    if (!m.webglOK()) throw new Error('NO_WEBGL');
-    S.p3 = m.createPlaza($('p3host'), { names: true, onCard: function (it) { toast('💌 ' + it.n + ': ' + it.txt, 5000); } });
-    S.p3.setItems(S.items, { animate: false });
-    S.p3.setVillages(S.roster, S.mailbox, S.deliv);
-    $('p3msg').classList.add('hidden');
-    $('p3map').onclick = function () { view = view === 'plaza' ? 'map' : 'plaza'; S.p3.setView(view); this.textContent = view === 'plaza' ? '🗺 마을 지도' : '🎄 광장 트리'; };
-  }).catch(function () { var m = $('p3msg'); if (m) m.textContent = '이 기기에서는 3D를 열 수 없어요. 2D 트리로 봐 주세요.'; });
+/* ───────── 🧊 3D 마을 (내 집 안에서 시작 → 밖으로 나가 1인칭으로 걷기) ─────────
+ *  js/world3d.js가 3D를 그리고, 버튼을 누르면 여기의 창(편지 읽기·올리기·보내기)을 연다.
+ *  2D 화면은 그대로 아래에 있다 — [📋 2D 화면]으로 언제든 바꿀 수 있고, 이 기기에 기억한다(xt_2d).
+ */
+function want3D() { return store('xt_2d') !== true && !/[?&]2d=1/.test(location.search); }
+function openWorld() {
+  if (S.w3 || $('w3wrap')) return;
+  store('xt_2d', null);
+  var wrap = document.createElement('div'); wrap.className = 'w3wrap'; wrap.id = 'w3wrap';
+  wrap.innerHTML = '<p class="w3load" id="w3load">🎄 크리스마스 마을로 가는 중…</p>';
+  document.body.appendChild(wrap);
+  Promise.all([import(new URL('js/world3d.js?v=20261210g', location.href).href), import(new URL('js/plaza3d.js?v=20261210g', location.href).href)]).then(function (mods) {
+    if (!$('w3wrap')) return;
+    if (!mods[1].webglOK()) throw new Error('NO_WEBGL');
+    S.w3 = mods[0].createWorld(wrap, {
+      me: S.me,
+      getState: function () { return { roster: S.roster, items: S.items, deliv: S.deliv, mailbox: S.mailbox, inbox: S.inbox }; },
+      onReadLetter: readLetter,
+      onSealed: function (name) { toast('🔒 ' + name + '만 열어 볼 수 있는 편지예요.'); },
+      onShowGift: showGift,
+      onCompose: chooseKind,
+      onWrite: function (no) { writeLetter(no || ''); },
+      onSendGift: function (no) { sendGift('', no || ''); },
+      onCard: function (it) { toast('💌 ' + it.n + ': ' + it.txt, 5000); },
+      on2D: closeWorld
+    });
+    var l = $('w3load'); if (l) l.remove();
+  }).catch(function (e) {
+    console.warn('3D 마을을 열지 못했어요', e);
+    var l = $('w3load'); if (l) l.textContent = '이 기기에서는 3D 마을을 열 수 없어요. 2D 화면으로 볼게요.';
+    setTimeout(closeWorld, 1800);
+  });
 }
-function close3D() { if (S.p3) { try { S.p3.dispose(); } catch (e) {} S.p3 = null; } var o = $('p3ov'); if (o) o.remove(); }
+function closeWorld() {
+  if (S.w3) { try { S.w3.dispose(); } catch (e) {} S.w3 = null; }
+  var w = $('w3wrap'); if (w) w.remove();
+  store('xt_2d', true);
+}
+function refreshWorld() { if (S.w3) { try { S.w3.refresh(); } catch (e) { console.warn(e); } } }
+/** 3D에서 [🎨 작품 올리기] → 무엇을 올릴지 고르기 */
+function chooseKind() {
+  if (!isOpen()) return toast('지금은 선생님이 제출을 닫아 두었어요.');
+  modal('<h3>🎨 무엇을 올릴까요?</h3><div class="acts">' + ['orn', 'gift', 'card', 'stk'].map(function (t) {
+    var n = myCount(t), m = lim(t), full = n >= m;
+    return '<button class="act act-' + t + '" data-t="' + t + '"' + (full ? ' disabled' : '') + '><span class="ai">' + KINDS[t].ico + '</span><b>' + KINDS[t].name + '</b><small>' + n + ' / ' + m + '</small></button>';
+  }).join('') + '</div><p class="muted small">걸 자리는 다음 화면의 작은 트리 판에서 콕 눌러 골라요.</p>');
+  $('modal').querySelectorAll('.act').forEach(function (b) { b.onclick = function () { compose(b.dataset.t); }; });
+}
 
 /* ───────── 창(모달) ───────── */
 function modal(html) {
