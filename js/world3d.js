@@ -12,7 +12,7 @@
  *  화면 버튼·창(편지 읽기, 올리기 등)은 student.js가 맡고, 이 파일은 cb(콜백)로 알려 주기만 한다.
  */
 import * as THREE from 'three';
-import { buildOutdoor, makeRenderer, makeStar, makeBulbs, makeCanvasTex, roundRect, makeSnow, ROOF, FONT, HOUSE_S, TREE_R } from './plaza3d.js?v=20261210x';
+import { buildOutdoor, makeRenderer, makeStar, makeBulbs, makeCanvasTex, roundRect, makeSnow, ROOF, FONT, HOUSE_S, TREE_R } from './plaza3d.js?v=20261212b';
 
 const EYE = 1.6, SPEED = 7, WORLD_R = 46;
 
@@ -237,7 +237,8 @@ export function createWorld(host, cb) {
 }
 
 /* ═══════════════════ 집 안 (거실 + 트리) ═══════════════════ */
-function buildInterior(no, owner, st) {
+/** 집 안 장면. TV 둘러보기(tree.html)도 owner=false로 같은 거실을 쓴다 → 손님 화면엔 편지 내용이 없음 */
+export function buildInterior(no, owner, st) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x2a1d14);
   const roof = ROOF[Number(no) % ROOF.length];
@@ -318,16 +319,19 @@ function buildInterior(no, owner, st) {
   // 내 오너먼트 자리: 봉투 줄 사이사이(앞쪽 겉면)
   const ORN = [];
   [[2.07, [-0.75, 0.75]], [1.62, [-1.0, -0.33, 0.33, 1.0]], [1.17, [-1.15, -0.4, 0.4, 1.15]], [2.07, [0]], [0.72, [-0.8, 0, 0.8]]].forEach(([h, angs]) => angs.forEach((a) => ORN.push([h, a])));
-  let envMeshes = [], giftObjs = [], ornObjs = [];
+  // 앞쪽 14자리가 차면 옆·뒤쪽 겉면에 이어서 건다 → 광장 트리에 건 오너먼트가 하나도 빠지지 않고 집에도 걸림
+  [[2.5, 5], [2.07, 6], [1.62, 7], [1.17, 8], [0.72, 9]].forEach(([h, n]) => { for (let k = 0; k < n; k++) ORN.push([h, Math.PI / 2 + 0.5 + k * (Math.PI - 1) / Math.max(1, n - 1) + (k % 2 ? Math.PI : 0)]); });
+  let envMeshes = [], giftObjs = [], ornObjs = [], ornIds = [];
   const loader = new THREE.TextureLoader();
 
   function update(s) {
     envMeshes.forEach((m) => T.remove(m)); giftObjs.forEach((g) => scene.remove(g)); ornObjs.forEach((o) => T.remove(o));
-    pickables.length = 0; envMeshes = []; giftObjs = []; ornObjs = [];
+    pickables.length = 0; envMeshes = []; giftObjs = []; ornObjs = []; ornIds = [];
     // 🎄 이 집 주인이 그린 오너먼트: 광장 트리에도, 자기 집 거실 트리에도 걸린다
     const items = s.items || {};
     Object.keys(items).filter((id) => { const it = items[id]; return it && it.t === 'orn' && it.no === no && !it.hid && it.img; })
       .sort((a, b) => (items[a].at || 0) - (items[b].at || 0)).slice(0, ORN.length).forEach((id, i) => {
+        ornIds.push(id);
         const [h, a] = ORN[i], r = tr(h) + 0.12;
         const mat = new THREE.SpriteMaterial({ transparent: true, depthWrite: false, alphaTest: 0.05, color: 0xd0d0d0 });
         const OS = 0.4, sp = new THREE.Sprite(mat); sp.scale.set(OS, OS, 1);
@@ -362,6 +366,8 @@ function buildInterior(no, owner, st) {
 
   return {
     scene, pickables, owner, name: st.roster[no].n, update,
+    /** 시험용: 거실 트리에 걸린 오너먼트 수·id (광장 트리와 같은지 확인) */
+    ornCount: () => ornObjs.length, ornIds: () => ornIds.slice(),
     tick(now) {
       flames.forEach((f, i) => { f.scale.y = 0.8 + 0.35 * Math.sin(now / 90 + i * 2); });
       fire.intensity = 14 + 4 * Math.sin(now / 70) + 2 * Math.sin(now / 33);

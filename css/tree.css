@@ -119,3 +119,46 @@ body.viewmode .tvbar #title{white-space:nowrap}
   .cwc p{font-size:12px}
   .join{bottom:96px}   /* 아래 카드 줄을 가리지 않게 */
 }
+
+/* ═══════════ 🔍 확대 버튼 · 🚶 둘러보기(1인칭) 화면 위 버튼 ═══════════ */
+.thud{position:absolute;inset:0;pointer-events:none;z-index:5;font-family:inherit}
+.thud button{pointer-events:auto;font-family:inherit}
+.thud .hidden{display:none!important}
+.tzoom{position:absolute;right:12px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px}
+.tzoom button{width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;font-size:26px;line-height:1;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:1.5px solid rgba(255,255,255,.35);touch-action:none}
+/* 카드 벽(오른쪽)과 겹치지 않게: 카드가 있을 땐 카드 벽 안쪽으로 */
+.p3:has(.cardwall:not(.hidden)) .tzoom{right:17%}
+body.walking .tzoom{top:auto;bottom:120px;transform:none}
+body.walking .join{display:none}
+.twalk{position:absolute;inset:0}
+.twtop{position:absolute;left:12px;top:12px;display:flex;gap:8px;align-items:center}
+.twwhere{background:rgba(0,0,0,.45);color:#ffe9a8;padding:7px 14px;border-radius:99px;font-size:16px;white-space:nowrap}
+.twexit{background:#fff;color:var(--green);padding:8px 14px;border-radius:99px;font-size:15px}
+.twjoy{position:absolute;left:22px;bottom:22px;width:130px;height:130px;border-radius:50%;background:rgba(255,255,255,.16);border:2px solid rgba(255,255,255,.4);pointer-events:auto;touch-action:none}
+.twknob{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 4px 12px rgba(0,0,0,.3)}
+.twfly{position:absolute;right:16px;bottom:16px;display:flex;flex-direction:column;gap:10px}
+.twfly button{width:62px;height:62px;border-radius:18px;background:rgba(255,255,255,.2);border:2px solid rgba(255,255,255,.45);color:#fff;font-size:24px;touch-action:none;user-select:none;-webkit-user-select:none}
+.twfly button:active{background:rgba(242,193,78,.7)}
+.twprompt{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);background:var(--red);color:#fff;font-size:18px;padding:12px 22px;border-radius:99px;box-shadow:0 6px 20px rgba(0,0,0,.35);white-space:nowrap}
+.twhint{position:absolute;left:50%;top:60px;transform:translateX(-50%);max-width:min(560px,86%);margin:0;background:rgba(0,0,0,.55);color:#fff;padding:9px 16px;border-radius:12px;font-size:15px;line-height:1.5;text-align:center;opacity:0;transition:opacity .4s}
+.twhint.show{opacity:1}
+/* 작품 크게 보기 (둘러보기에서 누를 때) */
+.bigart{max-width:min(520px,90vw);padding:18px;border-radius:20px;display:flex;flex-direction:column;align-items:center;gap:12px;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+.bigart img{max-width:100%;max-height:60vh;display:block}
+.bigart b{background:#fff;color:var(--green);padding:6px 16px;border-radius:99px;font-size:20px}
+.bigemo{font-size:180px;line-height:1}
+@media (max-width:760px),(max-height:500px){
+  .tzoom{right:8px;gap:6px}.tzoom button{width:38px;height:38px;font-size:22px}
+  .p3:has(.cardwall:not(.hidden)) .tzoom{right:8px}
+  .twjoy{left:12px;bottom:12px;width:108px;height:108px}.twknob{width:46px;height:46px;margin:-23px 0 0 -23px}
+  .twfly{right:10px;bottom:10px;gap:8px}.twfly button{width:52px;height:52px;font-size:20px}
+  body.walking .tzoom{bottom:128px}
+  .twprompt{bottom:130px;font-size:15px;padding:10px 16px}
+  .twwhere{font-size:13px;padding:5px 10px}.twexit{font-size:13px;padding:6px 10px}
+  .twhint{top:48px;font-size:13px}
+  .bigemo{font-size:120px}
+}
+/* 세로 휴대폰: 아래 카드 줄 위로 확대 버튼 */
+@media (orientation:portrait) and (max-width:760px){
+  .tzoom{top:auto;bottom:100px;transform:none}
+}

@@ -56,6 +56,7 @@ function start() {
   // 편지는 감상 페이지에 아무것도 나오지 않는다(봉투 수·도착 소식도 X)
   if (!VIEW) FB.on('classes/' + c + '/mailbox', function (m) { V.mailbox = m || {}; newsMail(); renderMap(); });
   $('bMap').onclick = function () {
+    if (V.p3 && V.p3.getMode() === 'walk') setWalk(false);   // 둘러보기 중이면 먼저 끝내고 지도로
     V.view = V.view === 'plaza' ? 'map' : 'plaza';
     if (V.p3) { V.p3.setView(V.view); renderCardWall(); }
     else { $('board').classList.toggle('hidden', V.view !== 'plaza'); $('map').classList.toggle('hidden', V.view !== 'map'); }
@@ -69,6 +70,7 @@ function start() {
   if (window.createPlaza) start3D(); else window.addEventListener('plaza3d-ready', start3D, { once: true });
   // 휴대폰에서는 QR이 트리를 많이 가리니 처음엔 접어 둔다(📱 버튼으로 펼침)
   if (PHONE && !VIEW) $('join').classList.add('hidden');
+  $('bWalk').onclick = function () { setWalk(!(V.p3 && V.p3.getMode() === 'walk')); };
   $('bQr').onclick = function () { $('join').classList.toggle('hidden'); $('bQr').classList.toggle('on', !$('join').classList.contains('hidden')); };
   $('bQr').classList.toggle('on', !$('join').classList.contains('hidden'));
   // 전체 화면: 아이폰 사파리처럼 지원하지 않는 기기에서는 버튼을 숨긴다(눌러도 아무 일이 없어 헷갈림)
@@ -168,11 +170,30 @@ function count() {
   $('count').innerHTML = '🎄 ' + c.orn + ' · 🎁 ' + c.gift + ' · 💌 ' + c.card + ' · ⭐ ' + c.stk;
 }
 function bigCard(it) {
+  showModal('<div class="bigcard pop" style="background:' + esc(it.c || CARD_COLORS[0]) + '"><p>' + esc(it.txt) + '</p><b>From. ' + esc(it.n) + '</b></div>');
+}
+/** 둘러보기에서 오너먼트·선물·스티커를 누르면 크게 보기 */
+function bigArt(it) {
+  var k = KINDS[it.t] || KINDS.orn;
+  var body = it.img ? '<img src="' + esc(it.img) + '" alt="">' : '<div class="bigemo">' + esc(it.e || '⭐') + '</div>';
+  showModal('<div class="bigart pop checker">' + body + '<b>' + k.ico + ' ' + esc(it.n) + '의 ' + k.name + '</b></div>');
+}
+function showModal(html) {
   var old = $('modal'); if (old) old.remove();   // 여러 번 눌러도 창이 쌓이지 않게
   var m = document.createElement('div'); m.className = 'modal'; m.id = 'modal';
-  m.innerHTML = '<div class="bigcard pop" style="background:' + esc(it.c || CARD_COLORS[0]) + '"><p>' + esc(it.txt) + '</p><b>From. ' + esc(it.n) + '</b></div>';
+  m.innerHTML = html;
   m.onclick = function () { m.remove(); };
   document.body.appendChild(m);
+}
+/** 🚶 둘러보기 켜기/끄기 — 마을 지도였다면 광장으로 돌아와서 시작 */
+function setWalk(on) {
+  if (!V.p3) return;
+  if (on && V.view === 'map') { V.view = 'plaza'; V.p3.setView('plaza'); setBtn('bMap', '🗺', '마을 지도'); }
+  V.p3.setMode(on ? 'walk' : 'orbit');
+  document.body.classList.toggle('walking', on);
+  $('bWalk').classList.toggle('on', on);
+  if (on) setBtn('bWalk', '↩', '자동 보기'); else setBtn('bWalk', '🚶', '둘러보기');
+  renderCardWall();
 }
 
 /* ── 눈 내리기 (판 위 캔버스) ── */
@@ -242,7 +263,8 @@ function renderCardWall() {
   if (!w) { w = document.createElement('div'); w.id = 'cardwall'; w.className = 'cardwall'; w.innerHTML = '<div class="cw cw-l"></div><div class="cw cw-r"></div>'; $('p3').appendChild(w); }
   var ids = Object.keys(V.items).filter(function (id) { var it = V.items[id]; return it.t === 'card' && !it.hid; })
     .sort(function (a, b) { return (V.items[a].at || 0) - (V.items[b].at || 0); });
-  w.classList.toggle('hidden', !V.p3 || V.view !== 'plaza' || !ids.length);
+  // 둘러보기 중에는 카드가 3D 카드 정원에 서 있으니 카드 벽은 숨김
+  w.classList.toggle('hidden', !V.p3 || V.view !== 'plaza' || !ids.length || V.p3.getMode() === 'walk');
   var half = Math.ceil(ids.length / 2);
   var html = function (id) { var it = V.items[id]; return '<button class="cwc" data-id="' + esc(id) + '" style="background:' + esc(it.c || CARD_COLORS[0]) + '"><p>' + esc(it.txt) + '</p><b>' + esc(it.n) + '</b></button>'; };
   // 많아지면 글자를 줄인다 (한쪽 13장까지 들어가게)
@@ -258,7 +280,16 @@ function start3D() {
   try {
     $('p3').classList.remove('hidden');
     // 휴대폰: 화소 배율을 1.5로 낮춰 배터리·발열을 줄이고, 세로 화면에서도 트리·마을이 잘리지 않게 시야를 넓힘(fitAspect)
-    V.p3 = window.createPlaza($('p3'), { names: V.names, onCard: bigCard, cards: false, fitAspect: true, maxDpr: PHONE ? 1.5 : 2 });
+    V.p3 = window.createPlaza($('p3'), {
+      names: V.names, onCard: bigCard, cards: false, fitAspect: true, maxDpr: PHONE ? 1.5 : 2,
+      // 🚶 둘러보기: 친구 집 거실은 손님 보기(owner=false) → 봉투는 mailbox(표시)만, 편지 내용은 TV가 읽지도 않음
+      tour: !!window.buildInterior, buildInterior: window.buildInterior,
+      getState: function () { return { roster: V.roster, items: V.items, mailbox: VIEW ? {} : V.mailbox, deliv: V.deliv }; },
+      onArt: bigArt,
+      onGift: function (img, fn) { showModal('<div class="bigart pop checker"><img src="' + esc(img) + '" alt=""><b>🎁 From. ' + esc(fn) + '</b></div>'); },
+      onSealed: function (name) { toast('🔒 편지는 ' + name + '만 열 수 있어요. 선생님도 못 읽어요.'); }
+    });
+    if (V.p3.getMode) $('bWalk').classList.remove('hidden');
     $('board').classList.add('hidden'); $('map').classList.add('hidden');
     V.p3.setItems(V.items, { animate: false });
     V.p3.setVillages(V.roster, VIEW ? null : V.mailbox, V.deliv);

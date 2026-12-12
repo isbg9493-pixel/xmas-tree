@@ -604,7 +604,7 @@ function openWorld() {
   var wrap = document.createElement('div'); wrap.className = 'w3wrap'; wrap.id = 'w3wrap';
   wrap.innerHTML = '<p class="w3load" id="w3load">🎄 크리스마스 마을로 가는 중…</p>';
   document.body.appendChild(wrap);
-  Promise.all([import(new URL('js/world3d.js?v=20261210x', location.href).href), import(new URL('js/plaza3d.js?v=20261210x', location.href).href)]).then(function (mods) {
+  Promise.all([import(new URL('js/world3d.js?v=20261212b', location.href).href), import(new URL('js/plaza3d.js?v=20261212b', location.href).href)]).then(function (mods) {
     if (!$('w3wrap')) return;
     if (!mods[1].webglOK()) throw new Error('NO_WEBGL');
     S.w3 = mods[0].createWorld(wrap, {

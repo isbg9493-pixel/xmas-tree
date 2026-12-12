@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#17402f">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎄</text></svg>">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-<link rel="stylesheet" href="css/base.css?v=20261212a">
-<link rel="stylesheet" href="css/tree.css?v=20261212a">
+<link rel="stylesheet" href="css/base.css?v=20261212b">
+<link rel="stylesheet" href="css/tree.css?v=20261212b">
 <!-- 3D 광장(three.js): 모듈 이름 'three'를 CDN 주소로 연결 -->
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <title>우리 반 크리스마스트리 · TV</title>
@@ -21,6 +21,7 @@
   <span class="lock hidden" id="lock">🔒 감상 모드</span>
   <div class="tools">
     <!-- 휴대폰에서는 글자(.bl)를 숨기고 그림 글자만 보인다 → aria-label·title로 뜻을 남김 -->
+    <button class="tb hidden" id="bWalk" aria-label="둘러보기" title="둘러보기">🚶<span class="bl"> 둘러보기</span></button>
     <button class="tb" id="bMap" aria-label="마을 지도" title="마을 지도">🗺<span class="bl"> 마을 지도</span></button>
     <button class="tb" id="bSound" aria-label="소리 켜기" title="소리 켜기">🔕<span class="bl"> 소리 켜기</span></button>
     <button class="tb" id="bName" aria-label="이름표" title="이름표">🏷<span class="bl"> 이름표</span></button>
@@ -35,14 +36,16 @@
 </main>
 <div id="toast" class="toast hidden"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script src="js/config.js?v=20261212a"></script>
-<script src="js/common.js?v=20261212a"></script>
-<script type="module" src="js/fb.js?v=20261212a"></script>
-<script src="js/tree.js?v=20261212a"></script>
+<script src="js/config.js?v=20261212b"></script>
+<script src="js/common.js?v=20261212b"></script>
+<script type="module" src="js/fb.js?v=20261212b"></script>
+<script src="js/tree.js?v=20261212b"></script>
 <script type="module">
   // 3D가 되면 3D 광장으로, 안 되면(WebGL 없음·불러오기 실패) 지금의 2D 그대로
-  import { createPlaza, webglOK } from './js/plaza3d.js?v=20261212a';
-  if (webglOK() && !/[?&]2d=1/.test(location.search)) { window.createPlaza = createPlaza; window.dispatchEvent(new Event('plaza3d-ready')); }
+  // 🚶 둘러보기에서 친구 집에 들어가면 학생 화면과 같은 거실(world3d.buildInterior, 손님 보기 = 편지 봉인)을 쓴다
+  import { createPlaza, webglOK } from './js/plaza3d.js?v=20261212b';
+  import { buildInterior } from './js/world3d.js?v=20261212b';
+  if (webglOK() && !/[?&]2d=1/.test(location.search)) { window.createPlaza = createPlaza; window.buildInterior = buildInterior; window.dispatchEvent(new Event('plaza3d-ready')); }
 </script>
 </body>
 </html>

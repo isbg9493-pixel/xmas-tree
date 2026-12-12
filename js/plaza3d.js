@@ -210,12 +210,13 @@ function ornCandidates3D() {
 function makeItemLayer(scene, opt) {
   const map = new Map();
   const loader = new THREE.TextureLoader();
-  let showNames = opt.names !== false;
+  let showNames = opt.names !== false, showCards = opt.cards !== false;
   function make(id, it) {
     const grp = new THREE.Group(); grp.userData = { id, it };
     let sprite;
     if (it.t === 'orn' || it.t === 'gift') {
-      const mat = new THREE.SpriteMaterial({ transparent: true, depthWrite: false, alphaTest: 0.05 });
+      // 흰 바탕이 많은 그림은 확대해 가까이 가면 빛 번짐에 하얗게 날아간다 → 색을 살짝 낮춰 둔다
+      const mat = new THREE.SpriteMaterial({ transparent: true, depthWrite: false, alphaTest: 0.05, color: 0xdcdcdc });
       sprite = new THREE.Sprite(mat);
       const size = it.t === 'orn' ? 1.35 : 1.7;
       sprite.scale.set(size, size, 1);
@@ -229,7 +230,7 @@ function makeItemLayer(scene, opt) {
     } else if (it.t === 'card') {
       sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: cardTex(it), transparent: true, color: 0xe6e6e6 }));
       sprite.scale.set(2.7, 2.03, 1); sprite.center.set(0.5, 0);
-      if (opt.cards === false) grp.visible = false;   // TV는 카드를 화면 옆 카드 벽(HTML)으로 따로 보여 준다
+      if (!showCards) grp.visible = false;   // TV는 카드를 화면 옆 카드 벽(HTML)으로 따로 보여 준다 (둘러보기 때는 3D로 보임)
     } else {
       sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTex(it.e || '⭐'), transparent: true, depthWrite: false }));
       sprite.scale.set(1.4, 1.4, 1);
@@ -302,6 +303,7 @@ function makeItemLayer(scene, opt) {
       });
       return added;
     },
+    setCards(b) { showCards = b; for (const [, rec] of map) if (rec.it.t === 'card') rec.obj.visible = b; },
     setNames(b) { showNames = b; for (const [, rec] of map) if (rec.obj.userData.tag) rec.obj.userData.tag.visible = b; },
     sprites(filter) { const out = []; for (const [, rec] of map) if (!filter || filter(rec.it)) out.push(rec.obj.userData.sprite); return out; },
     tick(now, dt, onLand) {
@@ -437,44 +439,264 @@ export function makeRenderer(host, scene, camera, o = {}) {
 /* ═══════════════════ 교실 TV 보기 ═══════════════════
  *  P = createPlaza(div, { names, onCard })  → P.setItems(items, {animate}) · P.setVillages(roster, mailbox, deliv)
  *  · P.setView('plaza'|'map') · P.setNames(b) · P.bounceHouse(no) · P.dispose()
+ *
+ *  🔍 확대: 마우스 휠 · 두 손가락 벌리기 · [+][−] 버튼 (광장은 트리 쪽으로 다가감, 지도는 하늘에서 내려옴)
+ *     끌기: 좌우 = 트리 둘레 돌기, 위아래 = 카메라 높이
+ *  🚶 둘러보기(opt.tour): P.setMode('walk') → 1인칭으로 마을을 날아다니며 감상 (마인크래프트 크리에이티브 모드처럼)
+ *     · 조이스틱/WASD 이동, 끌어서 둘러보기, [▲][▼]/Space·Shift 위아래 날기, 휠·두 손가락 = 망원(시야 좁히기)
+ *     · 친구 집 문 앞(땅 가까이)에서 [들어가기] → 집 안 거실 트리(그 친구 오너먼트·받은 선물)
+ *     · 🔒 편지는 언제나 봉인: 집 안 봉투는 mailbox(봉투 표시)로만 그리고 내용은 읽지 않는다(TV는 읽을 권한도 없음)
+ *     opt.buildInterior(no, false, state) · opt.getState() · opt.onSealed(name) · opt.onGift(img, name) · opt.onArt(it)
  */
+const WALK_EYE = 1.6, WALK_SPEED = 8, FLY_SPEED = 6, WALK_LIMIT = 70, FLY_TOP = 40;
 export function createPlaza(host, opt = {}) {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(42, 16 / 9, 0.1, 400);
   const R = makeRenderer(host, scene, camera, { bloom: opt.bloom, maxDpr: opt.maxDpr });
   const world = buildOutdoor(scene, opt);
 
-  let view = 'plaza', camT = 1, camFrom = null, sway = 0, userYaw = 0, drag = null;
+  let view = 'plaza', camT = 1, camFrom = null, sway = 0, userYaw = 0;
   let orbit = 0, focusT = 0, focusA = 0;   // orbit: 트리 둘레 도는 각도(라디안), focus: 새 작품 쪽으로 돌아가기
+  let zoomP = 1, zoomM = 1, tilt = 0;      // 🔍 광장 거리 배율 · 지도 높이 배율 · 광장 카메라 높이(끌어서 위아래)
   const ORBIT_R = 21, look = new THREE.Vector3(0, 5.0, 0);
   const camGoal = () => view === 'map'
-    ? { p: new THREE.Vector3(0, 70, 24), l: new THREE.Vector3(0, 0, 2) }
-    : { p: new THREE.Vector3(Math.sin(sway) * ORBIT_R, 6.8, Math.cos(sway) * ORBIT_R), l: new THREE.Vector3(0, 5.2, 0) };
+    ? { p: new THREE.Vector3(0, 70 * zoomM, 24 * zoomM), l: new THREE.Vector3(0, 0, 2) }
+    : { p: new THREE.Vector3(Math.sin(sway) * ORBIT_R * zoomP, Math.max(1.2, 6.8 * (0.55 + 0.45 * zoomP) + tilt), Math.cos(sway) * ORBIT_R * zoomP),
+        l: new THREE.Vector3(0, Math.max(1.5, Math.min(TREE_H, 5.2 + tilt * 0.45)), 0) };
   { const g = camGoal(); camera.position.copy(g.p); camera.lookAt(look); }
 
+  /* ── 🚶 둘러보기 상태 ── */
+  let mode = 'orbit', interior = null, insideNo = null, fovK = 1, prompt = null;
+  const wp = new THREE.Vector3(0, WALK_EYE, 20);
+  let wyaw = 0, wpitch = 0;
+  const keys = {}, joy = { x: 0, y: 0, id: null };
+  let vert = 0;   // [▲][▼] 버튼을 누르고 있는 동안 +1 / -1
+
+  /* ── 🔍 확대 (모드마다 다르게) ── */
+  function zoomBy(f) {   // f > 1 = 확대(가까이)
+    if (mode === 'walk') fovK = Math.max(1, Math.min(3, fovK * f));
+    else if (view === 'map') zoomM = Math.max(0.3, Math.min(1.5, zoomM / f));
+    else zoomP = Math.max(0.42, Math.min(1.7, zoomP / f));
+  }
+
+  /* ── 조작: 한 손가락 끌기 / 두 손가락 벌리기 / 휠 / 누르기 ── */
   const el = R.renderer.domElement, ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
-  el.addEventListener('pointermove', (e) => { if (drag && view === 'plaza') userYaw = drag.yaw - (e.clientX - drag.x) * 0.006; });
-  ['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => el.addEventListener(t, () => { drag = null; }));
+  const pts = new Map();   // 지금 화면에 닿은 손가락들
+  let drag = null, pinch = null;
   el.addEventListener('pointerdown', (e) => {
-    drag = { x: e.clientX, yaw: userYaw };
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    try { el.setPointerCapture(e.pointerId); } catch (er) { /* 무시 */ }
+    if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1 }; drag = null; return; }
+    drag = { x: e.clientX, y: e.clientY, yaw: userYaw, tilt, wyaw, wpitch, moved: false, id: e.pointerId };
+  });
+  el.addEventListener('pointermove', (e) => {
+    if (!pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch && pts.size >= 2) {
+      const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+      zoomBy(d / pinch.d); pinch.d = d; return;
+    }
+    if (!drag || drag.id !== e.pointerId) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (Math.abs(dx) + Math.abs(dy) > 6) drag.moved = true;
+    if (mode === 'walk') {
+      const k = 0.005 / fovK;   // 망원일수록 천천히 돌아야 덜 어지럽다
+      wyaw = drag.wyaw - dx * k;
+      wpitch = Math.max(-1.35, Math.min(1.2, drag.wpitch - dy * k * 0.85));
+      if (interior) wpitch = Math.max(-0.6, Math.min(0.75, wpitch));
+    } else if (view === 'plaza') {
+      userYaw = drag.yaw - dx * 0.006;
+      tilt = Math.max(-5, Math.min(14, drag.tilt + dy * 0.03));
+    }
+  });
+  const up = (e) => {
+    if (drag && drag.id === e.pointerId && !drag.moved && !pinch) tap(e);
+    pts.delete(e.pointerId);
+    if (pts.size < 2) pinch = null;
+    if (!pts.size || (drag && drag.id === e.pointerId)) drag = null;
+  };
+  el.addEventListener('pointerup', up);
+  el.addEventListener('pointercancel', (e) => { pts.delete(e.pointerId); drag = null; if (pts.size < 2) pinch = null; });
+  el.addEventListener('wheel', (e) => { e.preventDefault(); zoomBy(Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
+
+  function tap(e) {
     const r = el.getBoundingClientRect();
     ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ptr, camera);
-    const hit = ray.intersectObjects(world.items.sprites((it) => it.t === 'card'))[0];
-    if (hit && opt.onCard) opt.onCard(hit.object.userData.it);
+    if (mode === 'walk' && interior) {
+      const hit = ray.intersectObjects(interior.pickables, false)[0]; if (!hit) return;
+      const u = hit.object.userData;
+      if (u.env && opt.onSealed) opt.onSealed(interior.name);   // 🔒 봉투는 열지 않는다
+      if (u.gift && opt.onGift) { const st = opt.getState(), d = ((st.deliv || {})[insideNo] || {})[u.gift]; if (d) opt.onGift(d.img, d.fn); }
+      return;
+    }
+    const vis = world.items.sprites((it) => mode === 'walk' || it.t !== 'card' || opt.cards !== false).filter((s) => s.parent && s.parent.visible);
+    const hit = ray.intersectObjects(vis)[0]; if (!hit) return;
+    const it = hit.object.userData.it;
+    if (it.t === 'card') { if (opt.onCard) opt.onCard(it); }
+    else if (opt.onArt) opt.onArt(it);
+  }
+
+  /* ── ⌨️ 키보드 (둘러보기일 때만): e.code로 읽음(한글 입력 상태 대비) ── */
+  const KEYMAP = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', KeyD: 'r', ArrowLeft: 'tl', KeyQ: 'tl', ArrowRight: 'tr', KeyE: 'tr',
+    Space: 'up', ShiftLeft: 'down', ShiftRight: 'down', ControlLeft: 'run', ControlRight: 'run', KeyR: 'run' };
+  const typing = (e) => { const t = e.target; return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable); };
+  const kd = (e) => {
+    if (mode !== 'walk' || typing(e)) return;
+    if (e.code === 'Escape' && interior) { goOutside(); return; }
+    if (!KEYMAP[e.code]) return;
+    keys[KEYMAP[e.code]] = true; e.preventDefault();   // Space가 버튼을 다시 누르거나 화면이 내려가지 않게
+  };
+  const ku = (e) => { if (KEYMAP[e.code]) keys[KEYMAP[e.code]] = false; };
+  const kclear = () => { Object.keys(keys).forEach((k) => { keys[k] = false; }); };
+  window.addEventListener('keydown', kd); window.addEventListener('keyup', ku); window.addEventListener('blur', kclear);
+
+  /* ── 화면 위 버튼 (HUD): 확대는 언제나, 조이스틱·위아래·들어가기는 둘러보기에서만 ── */
+  const hud = document.createElement('div'); hud.className = 'thud';
+  hud.innerHTML =
+    '<div class="tzoom"><button data-z="in" aria-label="확대">＋</button><button data-z="out" aria-label="축소">－</button></div>' +
+    (opt.tour ?
+      '<div class="twalk hidden">' +
+      '<div class="twtop"><b class="twwhere"></b><button class="twexit hidden">🚪 밖으로</button></div>' +
+      '<div class="twjoy"><div class="twknob"></div></div>' +
+      '<div class="twfly"><button data-v="1" aria-label="위로 날기">▲</button><button data-v="-1" aria-label="아래로">▼</button></div>' +
+      '<button class="twprompt hidden"></button>' +
+      '<p class="twhint"></p></div>' : '');
+  host.appendChild(hud);
+  const $q = (s) => hud.querySelector(s);
+  // 확대 버튼: 누르고 있으면 계속 확대
+  hud.querySelectorAll('[data-z]').forEach((b) => {
+    let t = 0;
+    const go = () => { zoomBy(b.dataset.z === 'in' ? 1.06 : 1 / 1.06); t = setTimeout(go, 50); };
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); zoomBy(b.dataset.z === 'in' ? 1.12 : 1 / 1.12); t = setTimeout(go, 350); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => b.addEventListener(ev, () => clearTimeout(t)));
   });
+  if (opt.tour) {
+    hud.querySelectorAll('[data-v]').forEach((b) => {
+      b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); vert = Number(b.dataset.v); try { b.setPointerCapture(e.pointerId); } catch (er) { /* 무시 */ } });
+      ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((ev) => b.addEventListener(ev, () => { vert = 0; }));
+    });
+    const joyEl = $q('.twjoy'), knob = $q('.twknob');
+    const moveJoy = (e) => {
+      const r = joyEl.getBoundingClientRect(), R0 = r.width / 2;
+      let x = (e.clientX - r.left - R0) / R0, y = (e.clientY - r.top - R0) / R0;
+      const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
+      joy.x = x; joy.y = y; knob.style.transform = 'translate(' + (x * R0 * 0.55) + 'px,' + (y * R0 * 0.55) + 'px)';
+    };
+    joyEl.addEventListener('pointerdown', (e) => { e.stopPropagation(); joy.id = e.pointerId; joyEl.setPointerCapture(e.pointerId); moveJoy(e); });
+    joyEl.addEventListener('pointermove', (e) => { if (joy.id === e.pointerId) moveJoy(e); });
+    const endJoy = () => { joy.id = null; joy.x = joy.y = 0; knob.style.transform = ''; };
+    joyEl.addEventListener('pointerup', endJoy); joyEl.addEventListener('pointercancel', endJoy);
+    $q('.twexit').addEventListener('click', (e) => { e.stopPropagation(); goOutside(); });
+    $q('.twprompt').addEventListener('click', (e) => { e.stopPropagation(); if (prompt && prompt.act) prompt.act(); });
+  }
+  let hintT = 0;
+  function hint(t) { const h = $q('.twhint'); if (!h) return; h.textContent = t; h.classList.add('show'); clearTimeout(hintT); hintT = setTimeout(() => h.classList.remove('show'), 7000); }
+  function setPrompt(p) {
+    prompt = p; const b = $q('.twprompt'); if (!b) return;
+    if (!p) { b.classList.add('hidden'); return; }
+    b.textContent = p.text; b.classList.remove('hidden');
+  }
+  function where(t, inside) { const w = $q('.twwhere'); if (w) w.textContent = t; const x = $q('.twexit'); if (x) x.classList.toggle('hidden', !inside); $q('.twfly').classList.toggle('hidden', !!inside); }
+
+  /* ── 🏡 집 안 / 밖 ── */
+  function enterHouse(no) {
+    if (!opt.buildInterior || !opt.getState) return;
+    const st = opt.getState(); if (!st.roster || !st.roster[no]) return;
+    if (interior) interior.dispose();
+    interior = opt.buildInterior(no, false, st);   // owner=false → 봉투는 봉인, 편지 내용은 다루지 않음
+    insideNo = no; wp.set(0, WALK_EYE, 3.4); wyaw = 0; wpitch = -0.05; fovK = 1;
+    setPrompt(null);
+    where('🏡 ' + st.roster[no].n + '네 집', true);
+    hint('🎄 거실 트리에 ' + st.roster[no].n + '의 오너먼트가 걸려 있어요. 🔒 봉투(편지)는 받은 친구만 열 수 있어요.');
+  }
+  function goOutside() {
+    const h = insideNo && world.houses[insideNo];
+    if (interior) { interior.dispose(); interior = null; }
+    insideNo = null;
+    if (h) { wp.copy(h.out); wp.y = WALK_EYE; wyaw = Math.atan2(h.out.x, h.out.z); wpitch = 0.08; }
+    where('❄️ 크리스마스 마을', false);
+  }
+
+  /* ── 걷기·날기 + 부딪힘 ── */
+  function move(dt) {
+    let f = -joy.y, s = joy.x, v = vert;
+    if (keys.f) f += 1; if (keys.b) f -= 1;
+    if (keys.l) s -= 1; if (keys.r) s += 1;
+    if (keys.up) v += 1; if (keys.down) v -= 1;
+    if (keys.tl) wyaw += dt * 1.9; if (keys.tr) wyaw -= dt * 1.9;
+    const l = Math.hypot(f, s); if (l > 1) { f /= l; s /= l; }
+    const fx = -Math.sin(wyaw), fz = -Math.cos(wyaw);
+    const sp = (interior ? 3.2 : WALK_SPEED) * (keys.run ? 1.8 : 1);
+    let nx = wp.x + (fx * f - fz * s) * sp * dt, nz = wp.z + (fz * f + fx * s) * sp * dt;
+    if (interior) {
+      // 거실: 벽 안쪽, 거실 트리(0,-2.2)는 동그라미로 피함, 날기 없음
+      nx = Math.max(-4.3, Math.min(4.3, nx)); nz = Math.max(-4.3, Math.min(4.4, nz));
+      if (nx > 3.4 && nz > -1 && nz < 2) nx = 3.4;   // 벽난로
+      const d = new THREE.Vector2(nx, nz + 2.2); if (d.length() < 1.75) { d.setLength(1.75); nx = d.x; nz = d.y - 2.2; }
+      wp.set(nx, WALK_EYE, nz); return;
+    }
+    let ny = Math.max(WALK_EYE, Math.min(FLY_TOP, wp.y + Math.max(-1, Math.min(1, v)) * FLY_SPEED * dt));
+    const p = new THREE.Vector2(nx, nz);
+    // 큰 트리: 그 높이의 원뿔 반지름보다 안으로 못 들어감 (위로 날아 넘어갈 수 있음)
+    if (ny < TREE_H + 1.4) { const rr = Math.max(0.9, coneR(ny)) + 0.7; if (p.length() < rr) { if (p.length() < 0.01) p.set(0, 1); p.setLength(rr); } }
+    // 집: 지붕 높이 아래면 부딪힘
+    if (ny < 3.4 * HOUSE_S) Object.keys(world.houses).forEach((no) => {
+      const c = world.houses[no].group.position, d = new THREE.Vector2(p.x - c.x, p.y - c.z), rr = 2.7;
+      if (d.length() < rr) { d.setLength(rr); p.set(c.x + d.x, c.z + d.y); }
+    });
+    if (p.length() > WALK_LIMIT) p.setLength(WALK_LIMIT);
+    wp.set(p.x, ny, p.y);
+  }
+  function nearby() {
+    if (wp.y > 3.5) { if (prompt) setPrompt(null); return; }
+    let best = null, bd = 4.2;
+    Object.keys(world.houses).forEach((no) => { const h = world.houses[no], d = Math.hypot(wp.x - h.door.x, wp.z - h.door.z); if (d < bd) { bd = d; best = no; } });
+    if (best) { if (!prompt || prompt.key !== best) setPrompt({ key: best, text: '🏡 ' + world.houses[best].name + '네 집 들어가기', act: () => enterHouse(best) }); }
+    else if (prompt) setPrompt(null);
+  }
+
+  /** 모드 바꾸기: 'orbit'(자동으로 돌며 보기) ↔ 'walk'(1인칭 둘러보기) */
+  function setMode(m) {
+    if (m === mode || (m === 'walk' && !opt.tour)) return;
+    if (m === 'walk') {
+      view = 'plaza';
+      // 지금 보던 쪽에서, 트리가 한눈에 들어오는 거리(17)의 땅 위에 서서 트리를 올려다보며 시작
+      const a = Math.atan2(camera.position.x, camera.position.z);
+      wp.set(Math.sin(a) * 17, WALK_EYE, Math.cos(a) * 17); wyaw = a; wpitch = 0.28;
+      fovK = 1; mode = 'walk'; world.items.setCards(true);
+      $q('.twalk').classList.remove('hidden');
+      where('❄️ 크리스마스 마을', false);
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();   // Space가 버튼을 다시 누르지 않게
+      hint(matchMedia('(pointer:coarse)').matches
+        ? '왼쪽 아래 동그라미로 이동, 화면을 끌어 둘러봐요. ▲▼로 하늘을 날아요! 작품을 누르면 크게 보여요.'
+        : 'W·A·S·D 이동 · 끌어서 둘러보기 · Space 위로 / Shift 아래로 날기 · Ctrl 빠르게 · 휠 확대. 작품을 누르면 크게 보여요.');
+    } else {
+      if (interior) { interior.dispose(); interior = null; insideNo = null; }
+      mode = 'orbit'; kclear(); setPrompt(null); vert = 0;
+      world.items.setCards(opt.cards !== false);
+      if ($q('.twalk')) $q('.twalk').classList.add('hidden');
+      // 지금 자리에서 부드럽게 원래 궤도로
+      camFrom = { p: camera.position.clone(), l: camera.position.clone().add(new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).multiplyScalar(10)) };
+      camT = 0;
+      orbit = Math.atan2(camera.position.x, camera.position.z) - userYaw;
+    }
+  }
 
   /* 📱 세로로 긴 화면(휴대폰)에서는 같은 시야각이면 옆이 잘린다 → 화면이 좁을수록 세로 시야각을 넓혀
-   *    가로로 보이는 폭을 '광장: 정사각형 화면' · '마을 지도: 4:3 화면'만큼은 지켜 준다. 넓은 TV(16:9)는 그대로 42° */
-  const BASE_FOV = 42;
+   *    가로로 보이는 폭을 '광장: 정사각형 화면' · '마을 지도: 4:3 화면'만큼은 지켜 준다. 넓은 TV(16:9)는 그대로 42°
+   *    둘러보기는 사람 눈처럼 넓게(62°), 확대(fovK)하면 망원경처럼 좁아진다 */
   let fovSnap = true;
   function fitFov() {
-    if (!opt.fitAspect) return;
-    const minA = view === 'map' ? 1.15 : 0.95, a = camera.aspect || 16 / 9;
-    let goal = BASE_FOV;
-    if (a > 2.1 && view === 'plaza') goal = 47;   // 가로로 눕힌 휴대폰(아주 납작한 화면): 트리 꼭대기 별이 잘리지 않게 살짝 넓게
-    else if (a < minA) goal = Math.min(95, 2 * Math.atan(Math.tan(BASE_FOV * Math.PI / 360) * minA / a) * 180 / Math.PI);
-    const f = fovSnap ? goal : camera.fov + (goal - camera.fov) * 0.06;   // 광장↔지도 바꿀 때는 부드럽게
+    const walk = mode === 'walk', a = camera.aspect || 16 / 9;
+    const base = walk ? 62 / fovK : 42;
+    let goal = base;
+    if (opt.fitAspect) {
+      const minA = walk ? 0.75 : view === 'map' ? 1.15 : 0.95;
+      if (!walk && a > 2.1 && view === 'plaza') goal = 47;   // 가로로 눕힌 휴대폰(아주 납작한 화면): 트리 꼭대기 별이 잘리지 않게 살짝 넓게
+      else if (a < minA) goal = Math.min(95, 2 * Math.atan(Math.tan(base * Math.PI / 360) * minA / a) * 180 / Math.PI);
+    }
+    const f = fovSnap ? goal : camera.fov + (goal - camera.fov) * 0.12;   // 바꿀 때는 부드럽게
     fovSnap = false;
     if (Math.abs(f - camera.fov) > 0.01) { camera.fov = f; camera.updateProjectionMatrix(); }
   }
@@ -483,17 +705,27 @@ export function createPlaza(host, opt = {}) {
   function frame(now) {
     if (!alive) return;
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (mode === 'walk') {
+      if (interior) { move(dt); interior.tick(now, dt); }
+      else { move(dt); nearby(); world.tick(now, dt); }
+      camera.position.copy(wp);
+      camera.rotation.set(wpitch, wyaw, 0, 'YXZ');
+      fitFov();
+      R.render(interior ? interior.scene : null);
+      requestAnimationFrame(frame);
+      return;
+    }
     world.tick(now, dt);
     // 80초에 한 바퀴. 새 작품이 걸리면 잠깐 그쪽으로 돌아가 보여 준다(focusT초)
     if (focusT > 0) {
       focusT -= dt;
       let d = focusA - orbit; d = Math.atan2(Math.sin(d), Math.cos(d));
       orbit += d * Math.min(1, dt * 2.2);
-    } else if (opt.autoSway !== false) orbit += dt * Math.PI * 2 / 80;
+    } else if (opt.autoSway !== false && !drag) orbit += dt * Math.PI * 2 / 80;
     sway = orbit + userYaw;
     const goal = camGoal();
     if (camT < 1 && camFrom) { camT = Math.min(1, camT + dt / 1.6); const e = camT * camT * (3 - 2 * camT); camera.position.lerpVectors(camFrom.p, goal.p, e); look.lerpVectors(camFrom.l, goal.l, e); }
-    else { camera.position.lerp(goal.p, 0.05); look.lerp(goal.l, 0.05); }
+    else { camera.position.lerp(goal.p, 0.08); look.lerp(goal.l, 0.08); }
     camera.lookAt(look);
     fitFov();
     R.render();
@@ -501,25 +733,32 @@ export function createPlaza(host, opt = {}) {
   }
   requestAnimationFrame(frame);
 
+  /** 집 안에 있을 때 작품·봉투·선물이 바뀌면 거실도 다시 그림 */
+  const refreshInside = () => { if (interior && opt.getState) interior.update(opt.getState()); };
+
   return {
     setItems(all, o) {
       const added = world.items.set(all, o);
-      // 새로 걸린 작품이 있으면 카메라가 그 작품 쪽으로 (뒤쪽에 걸어도 TV에서 보이게)
+      // 새로 걸린 작품이 있으면 카메라가 그 작품 쪽으로 (뒤쪽에 걸어도 TV에서 보이게) — 둘러보기 중에는 그대로 둠
       const last = (added || []).map((id) => world.items.map.get(id)).filter((r) => r && r.it.t !== 'card').pop();
-      if (o && o.animate && last) { const h = last.obj.userData.home; focusA = Math.atan2(h.x, h.z) - userYaw; focusT = 7; }
+      if (o && o.animate && last && mode === 'orbit') { const h = last.obj.userData.home; focusA = Math.atan2(h.x, h.z) - userYaw; focusT = 7; }
+      refreshInside();
       return added;
     },
-    setVillages: (r, m, d) => world.setVillages(r, m, d),
-    setView(v) { if (v === view) return; camFrom = { p: camera.position.clone(), l: look.clone() }; view = v; camT = 0; },
+    setVillages: (r, m, d) => { world.setVillages(r, m, d); refreshInside(); },
+    setView(v) { if (mode === 'walk') setMode('orbit'); if (v === view) return; camFrom = { p: camera.position.clone(), l: look.clone() }; view = v; camT = 0; },
+    setMode, getMode: () => mode, zoomBy, enterHouse,
     setNames: (b) => world.items.setNames(b),
     bounceHouse: (no) => world.bounceHouse(no),
     /** 📸 지금 화면을 사진으로 (선물 PDF 표지용) — 그리자마자 같은 순간에 읽어야 빈 그림이 안 나온다 */
     snapshot(q) { R.render(); return R.renderer.domElement.toDataURL('image/jpeg', q || 0.92); },
     /** 📸 카메라를 바로 옮긴다 (수업사례 사진용): a = 트리 둘레 각도(라디안), v = 'plaza' | 'map' */
     jump(a, v) {
-      view = v || 'plaza'; orbit = a || 0; userYaw = 0; focusT = 0; camT = 1; camFrom = null; sway = orbit;
+      view = v || 'plaza'; orbit = a || 0; userYaw = 0; focusT = 0; camT = 1; camFrom = null; sway = orbit; zoomP = zoomM = 1; tilt = 0;
       const g = camGoal(); camera.position.copy(g.p); look.copy(g.l); camera.lookAt(look);
     },
-    dispose() { alive = false; R.dispose(); }
+    /** 시험용: 지금 집 안 거실 트리에 걸린 오너먼트 수 · 카메라 자리 */
+    debug: () => ({ mode, inside: insideNo, orn: interior ? interior.ornCount() : null, pos: [wp.x, wp.y, wp.z].map((v) => Math.round(v * 10) / 10), fov: Math.round(camera.fov) }),
+    dispose() { alive = false; window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); window.removeEventListener('blur', kclear); if (interior) interior.dispose(); hud.remove(); R.dispose(); }
   };
 }
