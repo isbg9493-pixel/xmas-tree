@@ -23,6 +23,10 @@ function maskRoster(r) {
   if (!NONAME) return r || {};
   var out = {}; Object.keys(r || {}).forEach(function (no) { out[no] = { n: no === TEACHER_NO ? TEACHER_NAME : Number(no) + '번' }; }); return out;
 }
+/* 📱 휴대폰 화면(좁거나 가로로 눕혀 낮은 화면): 버튼은 그림만, QR은 처음에 접어 둠, 3D는 가볍게 */
+var PHONE = window.matchMedia && matchMedia('(max-width: 760px), (max-height: 500px)').matches;
+/** 버튼 글자 바꾸기 — 그림 글자와 설명(.bl)을 나눠 두어 휴대폰에서는 그림만 보이게 */
+function setBtn(id, ico, label) { var b = $(id); if (!b) return; b.innerHTML = ico + '<span class="bl"> ' + label + '</span>'; b.setAttribute('aria-label', label); b.title = label; }
 var V = { p3: null, c: '', meta: null, items: {}, shown: {}, first: true, roster: {}, deliv: {}, mailbox: {}, seenD: null, seenM: null, view: 'plaza', names: store('xt_tv_names') !== false, queue: [], busy: false };
 
 fbReady.then(start, fbFail);
@@ -55,7 +59,7 @@ function start() {
     V.view = V.view === 'plaza' ? 'map' : 'plaza';
     if (V.p3) { V.p3.setView(V.view); renderCardWall(); }
     else { $('board').classList.toggle('hidden', V.view !== 'plaza'); $('map').classList.toggle('hidden', V.view !== 'map'); }
-    $('bMap').textContent = V.view === 'plaza' ? '🗺 마을 지도' : '🎄 광장 트리';
+    if (V.view === 'plaza') setBtn('bMap', '🗺', '마을 지도'); else setBtn('bMap', '🎄', '광장 트리');
     renderMap();
   };
   var url = pageURL('index.html', { c: c });
@@ -63,9 +67,19 @@ function start() {
   try { new QRCode($('qr'), { text: url, width: 150, height: 150, correctLevel: QRCode.CorrectLevel.M }); } catch (e) {}
   $('bName').onclick = function () { V.names = !V.names; store('xt_tv_names', V.names); $('board').classList.toggle('names', V.names); if (V.p3) V.p3.setNames(V.names); };
   if (window.createPlaza) start3D(); else window.addEventListener('plaza3d-ready', start3D, { once: true });
-  $('bQr').onclick = function () { $('join').classList.toggle('hidden'); };
-  $('bFull').onclick = function () { var d = document.documentElement; if (!document.fullscreenElement) (d.requestFullscreen || d.webkitRequestFullscreen || function () {}).call(d); else document.exitFullscreen(); };
-  $('bSound').onclick = function () { SFX.unlock(); SFX.chime(); $('bSound').classList.add('on'); $('bSound').textContent = '🔔 소리 켜짐'; };
+  // 휴대폰에서는 QR이 트리를 많이 가리니 처음엔 접어 둔다(📱 버튼으로 펼침)
+  if (PHONE && !VIEW) $('join').classList.add('hidden');
+  $('bQr').onclick = function () { $('join').classList.toggle('hidden'); $('bQr').classList.toggle('on', !$('join').classList.contains('hidden')); };
+  $('bQr').classList.toggle('on', !$('join').classList.contains('hidden'));
+  // 전체 화면: 아이폰 사파리처럼 지원하지 않는 기기에서는 버튼을 숨긴다(눌러도 아무 일이 없어 헷갈림)
+  var de = document.documentElement;
+  if (!(document.fullscreenEnabled || document.webkitFullscreenEnabled) || !(de.requestFullscreen || de.webkitRequestFullscreen)) $('bFull').classList.add('hidden');
+  $('bFull').onclick = function () {
+    var on = document.fullscreenElement || document.webkitFullscreenElement;
+    if (!on) (de.requestFullscreen || de.webkitRequestFullscreen).call(de);
+    else (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+  };
+  $('bSound').onclick = function () { SFX.unlock(); SFX.chime(); $('bSound').classList.add('on'); setBtn('bSound', '🔔', '소리 켜짐'); };
   $('board').addEventListener('click', function (e) {
     var el = e.target.closest('.it-card'); if (!el) return;
     var it = V.items[el.dataset.id]; if (!it) return;
@@ -154,6 +168,7 @@ function count() {
   $('count').innerHTML = '🎄 ' + c.orn + ' · 🎁 ' + c.gift + ' · 💌 ' + c.card + ' · ⭐ ' + c.stk;
 }
 function bigCard(it) {
+  var old = $('modal'); if (old) old.remove();   // 여러 번 눌러도 창이 쌓이지 않게
   var m = document.createElement('div'); m.className = 'modal'; m.id = 'modal';
   m.innerHTML = '<div class="bigcard pop" style="background:' + esc(it.c || CARD_COLORS[0]) + '"><p>' + esc(it.txt) + '</p><b>From. ' + esc(it.n) + '</b></div>';
   m.onclick = function () { m.remove(); };
@@ -242,7 +257,8 @@ function start3D() {
   if (V.p3 || !window.createPlaza || !V.c) return;
   try {
     $('p3').classList.remove('hidden');
-    V.p3 = window.createPlaza($('p3'), { names: V.names, onCard: bigCard, cards: false });
+    // 휴대폰: 화소 배율을 1.5로 낮춰 배터리·발열을 줄이고, 세로 화면에서도 트리·마을이 잘리지 않게 시야를 넓힘(fitAspect)
+    V.p3 = window.createPlaza($('p3'), { names: V.names, onCard: bigCard, cards: false, fitAspect: true, maxDpr: PHONE ? 1.5 : 2 });
     $('board').classList.add('hidden'); $('map').classList.add('hidden');
     V.p3.setItems(V.items, { animate: false });
     V.p3.setVillages(V.roster, VIEW ? null : V.mailbox, V.deliv);

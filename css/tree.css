@@ -1,10 +1,10 @@
 /* TV 트리 화면 — 화면을 가득 채우는 16:9 판 */
-body.tv{background:#0b1a2e;color:#fff;height:100vh;overflow:hidden;display:flex;flex-direction:column}
+body.tv{background:#0b1a2e;color:#fff;height:100vh;height:100dvh;overflow:hidden;display:flex;flex-direction:column}
 .tvbar{display:flex;align-items:center;gap:16px;padding:10px 18px;background:rgba(0,0,0,.25);flex:none}
 .tvbar h1{margin:0;font-size:24px;color:#ffe9a8;white-space:nowrap}
 .count{font-size:18px;font-weight:700;opacity:.9}
 .lock{background:#fff3;padding:4px 12px;border-radius:99px;font-weight:800}
-.tools{margin-left:auto;display:flex;gap:8px}
+.tools{margin-left:auto;display:flex;gap:8px;flex:none}
 .tb{background:#ffffff1c;color:#fff;padding:8px 12px;font-size:15px;border-radius:10px}
 .tb.on{background:#f2c14e;color:#3a2600}
 .stagewrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;position:relative;padding:8px}
@@ -62,3 +62,60 @@ body.tv{background:#0b1a2e;color:#fff;height:100vh;overflow:hidden;display:flex;
 
 /* 👪 감상 페이지 */
 body.viewmode .tvbar #title{white-space:nowrap}
+
+/* ═══════════ 📱 휴대폰에서 볼 때 ═══════════
+   (교사가 휴대폰으로 TV 화면을 열어 확인할 때) 위 막대는 얇게·버튼은 그림만, 트리 화면을 최대한 넓게 */
+@media (max-width:760px),(max-height:500px){
+  .tvbar{gap:8px;padding:6px max(10px,env(safe-area-inset-right)) 6px max(10px,env(safe-area-inset-left));padding-top:max(6px,env(safe-area-inset-top))}
+  .tvbar h1{font-size:17px;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .count{font-size:13px;white-space:nowrap}
+  .lock{font-size:12px;padding:3px 9px;white-space:nowrap}
+  .tools{gap:5px}
+  .tb{width:38px;height:38px;padding:0;font-size:18px;display:inline-flex;align-items:center;justify-content:center}
+  .tb .bl{display:none}
+  .stagewrap{padding:4px max(4px,env(safe-area-inset-right)) max(4px,env(safe-area-inset-bottom)) max(4px,env(safe-area-inset-left))}
+  .p3{inset:4px;border-radius:10px}
+  .stagewrap .board{border-radius:10px}
+  /* 배너: 한 줄로 길게 나가면 화면 밖으로 잘림 → 두 줄까지 감싸기 */
+  .banner{top:10px;font-size:15px;padding:8px 16px;white-space:normal;text-align:center;width:max-content;max-width:92%;line-height:1.4}
+  /* 입장 QR: 작게 */
+  .join{right:10px;bottom:10px;padding:8px;border-radius:12px;gap:2px}
+  .join #qr img,.join #qr canvas,.join #qr>div{width:92px!important;height:92px!important}
+  .join b{font-size:13px}.join small{font-size:11px}
+  /* 크게 보기 카드 */
+  .bigcard{max-width:92vw;padding:24px 22px;border-radius:16px}
+  .bigcard p{font-size:clamp(20px,5.6vw,30px);margin-bottom:12px}
+  .bigcard b{font-size:17px}
+  /* 3D 카드 벽: 좁은 화면에선 글자를 작게 */
+  .cwc{border-radius:8px;padding:5px 6px}
+  .cwc p{font-size:11px;-webkit-line-clamp:2}
+  .cwc b{font-size:10px}
+  /* 2D 마을 지도 이름표 조금 크게(너무 작아 안 보임) */
+  .mh b{font-size:1.8cqw}.mh small{font-size:1.4cqw}
+}
+/* 세로 휴대폰: 제목+버튼 한 줄, 작품 수는 아래 줄 */
+@media (max-width:600px){
+  .tvbar{flex-wrap:wrap;row-gap:2px}
+  .count{order:3;font-size:12px;opacity:.8}
+  .lock{order:4}
+}
+/* 가로로 눕힌 휴대폰(낮은 화면): 위 막대를 더 얇게 */
+@media (max-height:500px){
+  .tvbar{padding-top:max(3px,env(safe-area-inset-top));padding-bottom:3px}
+  .tvbar h1{font-size:15px}
+  .tb{width:34px;height:34px;font-size:16px}
+}
+/* 세로 화면에서 2D 판: 높이를 꽉 채우면 16:9가 깨짐 → 너비 기준으로 */
+@media (orientation:portrait){
+  .stagewrap .board{width:100%;height:auto;max-height:100%}
+}
+/* 세로 화면 3D 카드 벽: 양옆 기둥(너무 좁음) 대신 아래쪽 한 줄로 옆으로 밀어 보기 */
+@media (orientation:portrait) and (max-width:760px){
+  .cardwall{top:auto;bottom:0;height:auto;display:flex;gap:6px;overflow-x:auto;overflow-y:hidden;padding:20px 8px 8px;pointer-events:auto;
+    background:linear-gradient(180deg,transparent,rgba(5,15,30,.7) 40%);scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+  .cardwall::-webkit-scrollbar{display:none}
+  .cardwall .cw{position:static;width:auto;flex-direction:row;gap:6px;flex:none}
+  .cwc{flex:none;width:120px;max-height:none;height:62px}
+  .cwc p{font-size:12px}
+  .join{bottom:96px}   /* 아래 카드 줄을 가리지 않게 */
+}

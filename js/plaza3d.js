@@ -464,6 +464,21 @@ export function createPlaza(host, opt = {}) {
     if (hit && opt.onCard) opt.onCard(hit.object.userData.it);
   });
 
+  /* 📱 세로로 긴 화면(휴대폰)에서는 같은 시야각이면 옆이 잘린다 → 화면이 좁을수록 세로 시야각을 넓혀
+   *    가로로 보이는 폭을 '광장: 정사각형 화면' · '마을 지도: 4:3 화면'만큼은 지켜 준다. 넓은 TV(16:9)는 그대로 42° */
+  const BASE_FOV = 42;
+  let fovSnap = true;
+  function fitFov() {
+    if (!opt.fitAspect) return;
+    const minA = view === 'map' ? 1.15 : 0.95, a = camera.aspect || 16 / 9;
+    let goal = BASE_FOV;
+    if (a > 2.1 && view === 'plaza') goal = 47;   // 가로로 눕힌 휴대폰(아주 납작한 화면): 트리 꼭대기 별이 잘리지 않게 살짝 넓게
+    else if (a < minA) goal = Math.min(95, 2 * Math.atan(Math.tan(BASE_FOV * Math.PI / 360) * minA / a) * 180 / Math.PI);
+    const f = fovSnap ? goal : camera.fov + (goal - camera.fov) * 0.06;   // 광장↔지도 바꿀 때는 부드럽게
+    fovSnap = false;
+    if (Math.abs(f - camera.fov) > 0.01) { camera.fov = f; camera.updateProjectionMatrix(); }
+  }
+
   let alive = true, last = performance.now();
   function frame(now) {
     if (!alive) return;
@@ -480,6 +495,7 @@ export function createPlaza(host, opt = {}) {
     if (camT < 1 && camFrom) { camT = Math.min(1, camT + dt / 1.6); const e = camT * camT * (3 - 2 * camT); camera.position.lerpVectors(camFrom.p, goal.p, e); look.lerpVectors(camFrom.l, goal.l, e); }
     else { camera.position.lerp(goal.p, 0.05); look.lerp(goal.l, 0.05); }
     camera.lookAt(look);
+    fitFov();
     R.render();
     requestAnimationFrame(frame);
   }
