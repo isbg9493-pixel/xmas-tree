@@ -7,8 +7,8 @@
 <title>우리 반 크리스마스트리 · 선생님 안내 · 우리 학교 연결하기</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎄</text></svg>">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-<link rel="stylesheet" href="css/base.css?v=20261212b">
-<link rel="stylesheet" href="css/setup.css?v=20261212b">
+<link rel="stylesheet" href="css/base.css?v=20261212d">
+<link rel="stylesheet" href="css/setup.css?v=20261212d">
 </head>
 <!-- 다른 학교 선생님용 설정 안내: 각 선생님의 Firebase에 연결해 우리 반 기록은 그 선생님 Firebase에만 저장된다 -->
 <body>
@@ -46,10 +46,10 @@
         <div class="g-item"><b>🎄 오너먼트·🎁 선물·⭐ 스티커</b><p>그림만 고르면 트리 둘레 빈 곳에 <b>자동으로 겹치지 않게</b> 걸려요. 흰 배경은 자동으로 지워져요.</p></div>
         <div class="g-item"><b>💌 카드</b><p>우리 반 모두에게 하는 말. 광장 트리 옆에 겹치지 않게 정리되고 TV 양옆 '카드 벽'에 떠요.</p></div>
         <div class="g-item"><b>✉️ 비밀 편지</b><p>한 친구에게만. <b>받는 사람만</b> 열 수 있어요. 고운 말 점검 + '다시 읽었어요' 확인 후 보내요. 편지 아래에 댓글처럼 답장을 달아 대화로 이어져요.</p></div>
-        <div class="g-item"><b>🏡 내 집 (3D)</b><p>거실 트리에 받은 편지 봉투·내 오너먼트, 트리 아래 받은 선물. 밖으로 나가 1인칭으로 걸어서 친구 집·광장에 가요.</p></div>
-        <div class="g-item"><b>🎓 선생님 집·우편함</b><p>아이들이 선생님께도 편지를 써요. 우편함에서 답장하면 아이 집 트리에 <b>금색 봉투</b>로 걸려요. AI 답장 초안 도우미도 있어요.</p></div>
+        <div class="g-item"><b>🏡 내 집 (3D)</b><p>거실 트리에 내 오너먼트, 트리 아래 받은 선물, 옆에 <b>📮 우편함</b>(누르면 보낸 사람 이름이 적힌 봉투가 펼쳐지고, 봉투를 눌러 편지를 읽어요). 밖으로 나가 1인칭으로 걸어서 친구 집·광장에 가요.</p></div>
+        <div class="g-item"><b>🎓 선생님 집·우편함</b><p>아이들이 선생님께도 편지를 써요. 우편함에서 답장하면 아이 집 우편함에 <b>금색 봉투</b>로 들어가요. AI 답장 초안 도우미도 있어요.</p></div>
         <div class="g-item"><b>📕 크리스마스 선물 PDF</b><p>3D 광장 사진 표지 + 우리 반 오너먼트·카드 + <b>내가 주고받은 편지</b>(편지↔답장 말풍선)를 한 권으로.</p></div>
-        <div class="g-item"><b>🚶 TV 둘러보기·확대</b><p>트리 화면에서 [🚶 둘러보기]를 누르면 1인칭으로 마을을 걷고 하늘을 날며 감상해요. 친구 집에 들어가면 그 친구 오너먼트가 걸린 거실 트리가 보여요(편지 봉투는 🔒 봉인). 휠·두 손가락·＋－로 확대해요.</p></div>
+        <div class="g-item"><b>🚶 TV 둘러보기·확대</b><p>트리 화면에서 [🚶 둘러보기]를 누르면 1인칭으로 마을을 걷고 하늘을 날며 감상해요. 친구 집에 들어가면 그 친구 오너먼트가 걸린 거실 트리가 보여요(우편함 편지는 🔒 봉인, 보낸 사람도 비밀). 휠·두 손가락·＋－로 확대해요.</p></div>
         <div class="g-item"><b>👪 학부모 감상 페이지</b><p>보기 전용 주소. 편지는 내용·개수 모두 안 나와요. 이름을 번호로 가린 주소도 있어요.</p></div>
         <div class="g-item"><b>✏️ 고치기·빼기</b><p>잘못 올린 작품은 아이가 직접 고치거나 뺄 수 있어요(선생님이 숨긴 작품은 빼기만).</p></div>
       </div>
@@ -159,8 +159,8 @@
 </main>
 <div id="toast" class="toast hidden"></div>
 <script>window.NO_FB_BOOT = true;</script>
-<script src="js/config.js?v=20261212b"></script>
-<script src="js/common.js?v=20261212b"></script>
+<script src="js/config.js?v=20261212d"></script>
+<script src="js/common.js?v=20261212d"></script>
 <script>
 /* 탭 바꾸기 — #guide(기본) / #connect */
 (function () {
@@ -177,6 +177,6 @@
   go(location.hash === '#connect' ? 'connect' : 'guide');
 })();
 </script>
-<script type="module" src="js/setup.js?v=20261212b"></script>
+<script type="module" src="js/setup.js?v=20261212d"></script>
 </body>
 </html>

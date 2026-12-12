@@ -526,7 +526,8 @@ export function createPlaza(host, opt = {}) {
     if (mode === 'walk' && interior) {
       const hit = ray.intersectObjects(interior.pickables, false)[0]; if (!hit) return;
       const u = hit.object.userData;
-      if (u.env && opt.onSealed) opt.onSealed(interior.name);   // 🔒 봉투는 열지 않는다
+      // 📮 우편함: 봉투(🔒)만 펼쳐 보인다. TV는 손님 보기라 이름·내용 없음, 봉투를 눌러도 봉인 안내만
+      if (u.mailbox) { const it = interior; it.openMail(host, () => { if (opt.onSealed) opt.onSealed(it.name); }); }
       if (u.gift && opt.onGift) { const st = opt.getState(), d = ((st.deliv || {})[insideNo] || {})[u.gift]; if (d) opt.onGift(d.img, d.fn); }
       return;
     }
@@ -543,7 +544,7 @@ export function createPlaza(host, opt = {}) {
   const typing = (e) => { const t = e.target; return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable); };
   const kd = (e) => {
     if (mode !== 'walk' || typing(e)) return;
-    if (e.code === 'Escape' && interior) { goOutside(); return; }
+    if (e.code === 'Escape' && interior) { if (interior.mailOpen()) return; goOutside(); return; }
     if (!KEYMAP[e.code]) return;
     keys[KEYMAP[e.code]] = true; e.preventDefault();   // Space가 버튼을 다시 누르거나 화면이 내려가지 않게
   };
@@ -605,10 +606,10 @@ export function createPlaza(host, opt = {}) {
     const st = opt.getState(); if (!st.roster || !st.roster[no]) return;
     if (interior) interior.dispose();
     interior = opt.buildInterior(no, false, st);   // owner=false → 봉투는 봉인, 편지 내용은 다루지 않음
-    insideNo = no; wp.set(0, WALK_EYE, 3.4); wyaw = 0; wpitch = -0.05; fovK = 1;
+    insideNo = no; wp.set(0, WALK_EYE, 3.4); wyaw = camera.aspect < 0.8 ? 0.2 : 0; wpitch = -0.05; fovK = 1;   // 세로 화면은 살짝 왼쪽(우편함 쪽)을 봄
     setPrompt(null);
     where('🏡 ' + st.roster[no].n + '네 집', true);
-    hint('🎄 거실 트리에 ' + st.roster[no].n + '의 오너먼트가 걸려 있어요. 🔒 봉투(편지)는 받은 친구만 열 수 있어요.');
+    hint('🎄 거실 트리에 ' + st.roster[no].n + '의 오너먼트가 걸려 있어요. 📮 우편함 편지는 🔒 ' + st.roster[no].n + '만 열 수 있어요.');
   }
   function goOutside() {
     const h = insideNo && world.houses[insideNo];

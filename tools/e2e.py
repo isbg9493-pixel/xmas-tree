@@ -181,11 +181,16 @@ try:
     fa.locator('.w3b[data-a=home]').click(); pg.wait_for_timeout(1500)
     # 봉투 누르기: 화면 가운데 위쪽(트리) 여러 곳을 눌러 편지 창이 뜨는지
     cv=fa.locator('#w3wrap canvas').bounding_box(); ep=fa.evaluate("S.w3.envPoint()"); print('env point', ep)
-    pg.mouse.click(cv['x']+cv['width']*ep['x'], cv['y']+cv['height']*ep['y']); pg.wait_for_timeout(600)
+    pg.mouse.click(cv['x']+cv['width']*ep['x'], cv['y']+cv['height']*ep['y']); pg.wait_for_timeout(1200)
+    # 📮 우편함 → 봉투가 펼쳐짐(보낸 사람 이름만) → 봉투 눌러 편지 읽기
+    print('mailbox open:', fa.locator('.mbx').count(), 'envelopes:', fa.locator('.mbx-env').all_inner_texts())
+    pg.screenshot(path='w5b_mailbox.png', clip={'x':1000,'y':0,'width':1000,'height':900})
+    fa.locator('.mbx-env').first.click(); pg.wait_for_timeout(600)
     opened=fa.locator('.thread').count()>0
     print('envelope opened letter:', opened)
     pg.screenshot(path='w5_letter.png', clip={'x':1000,'y':0,'width':1000,'height':900})
     fa.locator('#modal [data-close]').last.click(); pg.wait_for_timeout(300)
+    fa.locator('.mbx-x').click(); pg.wait_for_timeout(300)
     fa.locator('.w3b[data-a="2d"]').click(); pg.wait_for_timeout(500); print('2D switch, wrap gone:', fa.locator('#w3wrap').count()==0)
     # 긴 편지 몰아 넣기(쪽 넘김 시험): B → A 290자 × 6, 선생님 → A 600자
     bf=pg.frame(url=lambda u:'uid=B' in u)
