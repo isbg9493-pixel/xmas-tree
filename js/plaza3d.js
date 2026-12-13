@@ -80,8 +80,11 @@ export function buildOutdoor(scene, opt = {}) {
     c.position.y = TREE_BASE + lo * (TREE_H - TREE_BASE) + h / 2; c.rotation.y = i * 0.4; c.castShadow = true; c.receiveShadow = true;
     tree.add(c);
   });
-  const star = makeStar(1.0); star.position.y = TREE_H + 0.55; tree.add(star);
-  const starLight = new THREE.PointLight(0xffd27a, 18, 14, 1.8); starLight.position.y = TREE_H + 0.5; tree.add(starLight);
+  // ⭐ 꼭대기 별: 맨 위 원뿔의 끝(TREE_H 보다 높다 — 원뿔을 위아래로 12%씩 겹쳐 쌓아서)에 얹는다.
+  //    예전엔 TREE_H 기준이라 원뿔 끝이 별을 뚫고 나와 별이 파묻혀 보였다(2026-12-13). 끝이 별 아래 홈(중심에서 0.42)에 살짝 꽂히게.
+  const TIP = TREE_BASE + 1.12 * (TREE_H - TREE_BASE);
+  const star = makeStar(1.0); star.position.y = TIP + 0.5; tree.add(star);
+  const starLight = new THREE.PointLight(0xffd27a, 18, 14, 1.8); starLight.position.y = TIP + 0.5; tree.add(starLight);
   const bulbs = makeBulbs(tree, (t) => { const h = TREE_BASE + 0.4 + t * (TREE_H - TREE_BASE - 1.2); return [h, coneR(h) + 0.12]; }, 150, 4.5, 0.11);
 
   /* 눈 */
