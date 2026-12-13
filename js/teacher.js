@@ -12,7 +12,10 @@
 var T = { classes: {}, c: '', meta: null, roster: {}, claim: {}, deliv: {}, items: {}, reports: {}, mail: {}, drafts: {}, tab: 'roster', offs: [] };
 var main = function () { return $('main'); };
 
-fbReady.then(boot, fbFail);
+/* 🛡️ 보안 규칙 도우미 (js/rules-card.js): 최신인지 확인 + 규칙 복사 + Firebase 규칙 화면 바로가기. 규칙을 바꾸면 RULES_VER 와 database.rules.json 의 _rv 를 함께 올린다 */
+var RULES_VER = 'r20261213a';
+function rulesCard(el) { if (window.RulesCard && window.FB) RulesCard.mount({ ver: RULES_VER, projectId: FB.projectId, dbURL: FB.dbURL, card: el || null, get: function (p) { return FB.get(p); } }); }
+fbReady.then(function (fb) { rulesCard(null); return boot(fb); }, fbFail);
 
 function boot() {
   FB.get('classList').then(function (v) { T.classes = v || {}; home(); }, function () { login(); });
@@ -352,7 +355,7 @@ function renderSet(p) {
   var m = T.meta || {}, L = m.lim || {};
   var stu = pageURL('index.html', { c: T.c }), tv = pageURL('tree.html', { c: T.c });
   var par = pageURL('tree.html', { c: T.c, view: 1 }), parNo = pageURL('tree.html', { c: T.c, view: 1, nm: 0 });
-  p.innerHTML = '<div class="grid2">' +
+  p.innerHTML = '<div id="rcBox"></div><div class="grid2">' +
     '<section class="card"><h2>진행</h2>' +
     tog('open', '작품 제출 열기', '끄면 학생이 새로 올리거나 뺄 수 없어요.', m.open === true) +
     tog('letters', '편지 보내기 켜기', '끄면 새 편지를 못 보내요. 받은 편지는 계속 읽을 수 있어요.', m.letters === true) +
@@ -395,6 +398,7 @@ function renderSet(p) {
     var c = T.c; stop();
     FB.update('', up).then(function () { delete T.classes[c]; toast('지웠어요.'); home(); });
   };
+  rulesCard(p.querySelector('#rcBox'));
 }
 function tog(k, label, hint, on) {
   return '<label class="tg"><input type="checkbox" data-tog="' + k + '"' + (on ? ' checked' : '') + '><span class="sw"></span><span><b>' + label + '</b><small>' + hint + '</small></span></label>';

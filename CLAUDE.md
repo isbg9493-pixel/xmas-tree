@@ -107,3 +107,8 @@ classes/{코드}/mailbox/{받는번호}/{id} {at}  봉투 표시 — 누구나 �
 GitHub Pages: Settings → Pages → `main` / `(root)`.
 주소: `https://isbg9493-pixel.github.io/xmas-tree/` (학생) · `…/tree.html?c=코드` (TV) · `…/teacher.html` (교사) · `…/setup.html` (연결 안내)
 내 Firebase 연결 코드를 `js/config.js`의 `DEFAULT_FB`에 넣으면 QR·주소가 짧아진다.
+
+## 🛡️ 보안 규칙 도우미 (2026-12-13, `js/rules-card.js` — 자체개발앱 공용)
+- 관리 화면에 카드: 게시된 규칙이 최신인지(`_rv/{버전}` 읽기) · [📋 규칙 복사] · [🔥 Firebase 규칙 열기](이 프로젝트 규칙 화면으로 바로) · 다시 확인. 옛 규칙이면 화면 위에 띠.
+- **규칙을 바꿀 때**: `database.rules.json` 의 `_rv` 버전과 코드의 `RULES_VER` 를 **같이** 올린다 → 관리 화면이 ⚠️ 를 띄움.
+- 위치: 교사 화면 ⚙️ 설정 탭 맨 위 (`teacher.js renderSet`)

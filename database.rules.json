@@ -19,7 +19,9 @@
     "classList": {
       ".read": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()",
       ".write": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()",
-      "$c": { ".validate": "$c.matches(/^[0-9]{4}$/)" }
+      "$c": {
+        ".validate": "$c.matches(/^[0-9]{4}$/)"
+      }
     },
     "classes": {
       "$c": {
@@ -106,6 +108,12 @@
             ".validate": "newData.hasChildren(['to', 'from', 'fn', 'tn', 'txt', 'at']) && newData.child('txt').isString() && newData.child('txt').val().length <= 300"
           }
         }
+      }
+    },
+    "_rv": {
+      "$v": {
+        ".read": "$v === 'r20261213a'",
+        ".write": false
       }
     }
   }
