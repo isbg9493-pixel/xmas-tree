@@ -172,6 +172,8 @@ function renderItems(p) {
   p.innerHTML = '<section class="card"><div class="row between"><h2>작품 ' + ids.length + '개</h2><span class="muted">' +
     Object.keys(cnt).map(function (t) { return KINDS[t].ico + ' ' + KINDS[t].name + ' ' + cnt[t]; }).join(' · ') + '</span></div>' +
     '<p class="muted small">숨기면 TV 트리와 학생 화면에서 사라져요(학생은 \'숨겨졌어요\'라고 봐요). 빼기는 완전히 지워요.</p>' +
+    '<div class="row"><button class="btn gold sm" id="zipOrn">📥 오너먼트 그림 한꺼번에 받기</button><button class="btn sm" id="zipAll">📥 오너먼트·선물 모두 (종류별 폴더)</button>' +
+    '<span class="muted small">ZIP 파일 하나로 받아요. 파일 이름 = 번호_이름_순서.png (투명 배경 그대로, 숨긴 작품은 빠져요)</span></div>' +
     '<div class="igrid">' + (ids.length ? ids.map(function (id) {
       var it = T.items[id], k = KINDS[it.t] || KINDS.orn;
       var th = it.img ? '<img src="' + esc(it.img) + '" alt="">' : it.t === 'card' ? '<div class="tn" style="background:' + esc(it.c) + '">' + esc(it.txt) + '</div>' : '<div class="tn big">' + esc(it.e) + '</div>';
@@ -188,6 +190,20 @@ function renderItems(p) {
       return '<div class="ic"><div class="ith checker"><img src="' + esc(x.d.img) + '" alt=""></div><b>' + esc(x.d.fn) + ' → ' + esc(T.roster[x.to] ? T.roster[x.to].n : x.to) + '</b><small>' + timeAgo(x.d.at) + '</small>' +
         '<div class="row"><button class="btn sm ghost" data-ddel="' + esc(x.to + '/' + x.id) + '">빼기</button></div></div>';
     }).join('') : '<p class="muted">아직 배달된 선물이 없어요.</p>') + '</div></section>');
+  // 📥 그림 한꺼번에 받기
+  [['zipOrn', ['orn'], '오너먼트'], ['zipAll', ['orn', 'gift'], '오너먼트·선물']].forEach(function (z) {
+    var b = $(z[0]); if (!b) return;
+    b.onclick = function () {
+      var label = b.textContent; b.disabled = true; b.textContent = '묶는 중…';
+      buildWorksZip(T.items, T.roster, z[1]).then(function (r) {
+        b.disabled = false; b.textContent = label;
+        if (!r) { toast('받을 그림이 아직 없어요.'); return; }
+        var a = document.createElement('a'); a.href = URL.createObjectURL(r.blob); a.download = ((T.meta && T.meta.name) || '우리 반') + ' ' + z[2] + ' 그림.zip';
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+        toast('그림 ' + r.n + '개를 내려받았어요.');
+      }, function (e) { console.warn(e); b.disabled = false; b.textContent = label; toast('만들지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.'); });
+    };
+  });
   p.querySelectorAll('[data-ddel]').forEach(function (b) { b.onclick = function () { if (confirm('친구 마을에서 이 선물을 뺄까요?')) FB.remove('classes/' + T.c + '/deliv/' + b.dataset.ddel); }; });
   p.querySelectorAll('[data-hid]').forEach(function (b) { b.onclick = function () { var id = b.dataset.hid; FB.set('classes/' + T.c + '/items/' + id + '/hid', T.items[id].hid ? null : true); }; });
   p.querySelectorAll('[data-del]').forEach(function (b) { b.onclick = function () { if (confirm('이 작품을 트리에서 완전히 뺄까요?')) FB.remove('classes/' + T.c + '/items/' + b.dataset.del); }; });

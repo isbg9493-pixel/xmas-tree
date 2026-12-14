@@ -129,6 +129,26 @@
     });
   };
 
+  /* ── 📥 그림 한꺼번에 받기 (교사 화면 작품 관리, 2026-12-14): 아이들이 올린 그림 원본을 ZIP 하나로.
+   *    우리 반 선생님이 쓰는 것이라 이름을 그대로 넣는다(수업사례 묶음은 번호로 가림). 숨긴 작품은 뺀다.
+   *    kinds = ['orn'] 이면 오너먼트만(폴더 없이), 여럿이면 종류별 폴더. 파일 = 번호_이름_순서.png (순서 = 올린 차례) ── */
+  window.buildWorksZip = function (items, roster, kinds) {
+    var safe = function (t) { return String(t || '').replace(/[\\/:*?"<>|\s]+/g, '').slice(0, 20) || '이름없음'; };
+    return loadScript('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js').then(function () {
+      var zip = new window.JSZip(), n = 0, cnt = {}, one = kinds.length === 1;
+      byAt(items).forEach(function (id) {
+        var it = items[id]; if (!it || it.hid || !it.img || kinds.indexOf(it.t) < 0) return;
+        var name = it.no === '00' ? '선생님' : ((roster || {})[it.no] || {}).n || it.n, k = it.t + it.no; cnt[k] = (cnt[k] || 0) + 1;
+        var m = String(it.img).match(/^data:image\/(\w+);base64,(.*)$/); if (!m) return;
+        var ext = m[1] === 'jpeg' ? 'jpg' : m[1];
+        (one ? zip : zip.folder(KINDS[it.t].name)).file(it.no + '_' + safe(name) + '_' + cnt[k] + '.' + ext, m[2], { base64: true });
+        n++;
+      });
+      if (!n) return null;
+      return zip.generateAsync({ type: 'blob' }).then(function (blob) { return { blob: blob, n: n }; });
+    });
+  };
+
   /* ── 광장 트리 그림 (캔버스로 직접): 하늘·눈밭·트리 + 오너먼트·선물·스티커·카드(자동 자리) ── */
   function drawBoard(items) {
     var W = 1600, H = 900, sx = W / BOARD.W;
