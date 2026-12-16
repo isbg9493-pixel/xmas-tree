@@ -232,8 +232,8 @@ function renderMine() {
   box.querySelectorAll('[data-del]').forEach(function (b) { b.onclick = function () { removeMine(b.dataset.del); }; });
 }
 /** 내 작품 빼기 (광장 트리에서) — 친구 마을로 배달한 선물 사본은 남는다 */
-function removeMine(id, after) {
-  if (!confirm('광장 트리에서 뺄까요?\n(친구 마을로 이미 배달한 선물은 그대로 남아요)')) return;
+async function removeMine(id, after) {
+  if (!await AK.confirm('광장 트리에서 뺄까요?\n(친구 마을로 이미 배달한 선물은 그대로 남아요)')) return;
   FB.remove('classes/' + S.c + '/items/' + id).then(function () { toast('뺐어요.'); if (after) after(); }, function () { toast('뺄 수 없어요. 제출이 닫혔을 수 있어요.'); });
 }
 /** 내 작품 고치기: 그림·글·스티커·자리를 바꾼다 (같은 작품 번호 그대로 → 개수 제한에 안 걸림) */
@@ -569,9 +569,9 @@ function readLetter(id) {
       : '<p class="muted small">지금은 선생님이 편지 보내기를 닫아 두었어요.</p><div class="row end"><button class="btn" data-close>닫기</button></div>'));
   var thr = $('thr'); thr.scrollTop = thr.scrollHeight;
   thr.querySelectorAll('[data-rep]').forEach(function (b) {
-    b.onclick = function () {
+    b.onclick = async function () {
       var L = S.inbox[b.dataset.rep]; if (!L) return;
-      if (!confirm('이 편지가 속상하거나 불편했나요?\n선생님께 이 편지를 보여 드릴까요?')) return;
+      if (!await AK.confirm('이 편지가 속상하거나 불편했나요?\n선생님께 이 편지를 보여 드릴까요?')) return;
       var rid = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
       FB.set('classes/' + S.c + '/reports/' + rid, { to: S.me, tn: myName(), from: L.from, fn: L.fn, txt: L.txt, at: FB.ts(), lat: L.at || 0 })
         .then(function () { toast('선생님께 알렸어요. 혼자 고민하지 않아도 돼요.'); }, function () { toast('알리지 못했어요. 선생님께 직접 말씀드려 주세요.'); });

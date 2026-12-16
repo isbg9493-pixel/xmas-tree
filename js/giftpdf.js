@@ -19,8 +19,8 @@
 
 (function () {
   var LIBS = [
-    'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js',
-    'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'
+    'vendor/html2canvas.min.js',
+    'vendor/jspdf.umd.min.js'
   ];
   var PW = 794, PH = 1123;   // A4 @96dpi (px)
   var FONT = "'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif";
@@ -73,7 +73,7 @@
     var vis = {}; Object.keys(items || {}).forEach(function (id) { var it = items[id]; if (!it.hid) { vis[id] = Object.assign({}, it, { n: nm(it.no) }); } });
     var anon = {}; Object.keys(roster || {}).forEach(function (no) { anon[no] = { n: nm(no) }; });
     var zip, shots;
-    return Promise.all([loadScript('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js')]).then(function () {
+    return Promise.all([loadScript('vendor/jszip.min.js')]).then(function () {
       zip = new window.JSZip(); shots = zip.folder('3d');
       var vq = ((document.querySelector('script[src*="giftpdf.js"]') || {}).src || '').split('?')[1] || '';
       step('3D 광장 사진 찍는 중…');
@@ -134,7 +134,7 @@
    *    kinds = ['orn'] 이면 오너먼트만(폴더 없이), 여럿이면 종류별 폴더. 파일 = 번호_이름_순서.png (순서 = 올린 차례) ── */
   window.buildWorksZip = function (items, roster, kinds) {
     var safe = function (t) { return String(t || '').replace(/[\\/:*?"<>|\s]+/g, '').slice(0, 20) || '이름없음'; };
-    return loadScript('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js').then(function () {
+    return loadScript('vendor/jszip.min.js').then(function () {
       var zip = new window.JSZip(), n = 0, cnt = {}, one = kinds.length === 1;
       byAt(items).forEach(function (id) {
         var it = items[id]; if (!it || it.hid || !it.img || kinds.indexOf(it.t) < 0) return;

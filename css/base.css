@@ -91,3 +91,9 @@ textarea{resize:vertical;line-height:1.6}
 .vgift{position:absolute;transform:translate(-50%,-100%);width:12cqw;background:transparent;padding:0;z-index:5;border-radius:0}
 .vgift img{width:100%;height:auto;display:block;filter:drop-shadow(0 .4cqw .5cqw rgba(0,0,0,.3))}
 .vmore{position:absolute;transform:translate(-50%,-50%);background:#fff;color:var(--red);font-weight:800;font-size:2.6cqw;padding:.4cqw 1.2cqw;border-radius:99px;z-index:6}
+
+/* ♿ 기기 설정 따르기 (2026-12-16)
+   · 이 앱은 밝은 화면 하나만 있다 → 기기가 다크 모드여도 입력칸·스크롤바가 어둡게 바뀌지 않게
+   · '움직임 줄이기'를 켠 기기에서는 꾸밈 움직임(통통·반짝·흔들림)을 거의 없앤다 */
+:root{color-scheme:light}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}

@@ -14,6 +14,7 @@ try:
   with sync_playwright() as p:
     br=p.chromium.launch(args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
     pg=br.new_page(viewport={'width':2000,'height':1600})
+    pg.add_init_script("window.__AK_AUTO = true;")   # 앱 안 확인 창(appkit.js)은 늘 '예'
     pg.on('console', lambda m: errs.append(m.text) if m.type=='error' else None)
     pg.on('pageerror', lambda e: errs.append('PAGEERR '+str(e)))
     pg.route('**/js/fb.js*', lambda r: r.fulfill(body=FAKE, content_type='text/javascript'))

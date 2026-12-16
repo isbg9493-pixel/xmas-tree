@@ -125,16 +125,16 @@ function renderRoster(p) {
     }).join('') + '</tbody></table></section></div>';
   $('rsave').onclick = saveRoster;
   // '아직'인 학생(접속 기기 없음)의 남은 비밀번호를 한 번에 지운다 — 들어와 있는 학생은 건드리지 않음
-  if ($('rkall')) $('rkall').onclick = function () {
+  if ($('rkall')) $('rkall').onclick = async function () {
     var todo = nos.filter(function (no) { return !T.claim[no]; });
-    if (!confirm('아직 못 들어간 학생 ' + todo.length + '명의 비밀번호를 초기화할까요?\n이미 들어간 학생은 그대로예요.')) return;
+    if (!await AK.confirm('아직 못 들어간 학생 ' + todo.length + '명의 비밀번호를 초기화할까요?\n이미 들어간 학생은 그대로예요.')) return;
     var up = {}; todo.forEach(function (no) { up['keys/' + no] = null; });
     FB.update('classes/' + T.c, up).then(function () { toast(todo.length + '명을 초기화했어요. 다시 비밀번호를 정하게 해 주세요.'); }, function () { toast('초기화하지 못했어요. 다시 눌러 주세요.'); });
   };
   p.querySelectorAll('[data-rk]').forEach(function (b) {
-    b.onclick = function () {
+    b.onclick = async function () {
       var no = b.dataset.rk;
-      if (!confirm(T.roster[no].n + ' 학생의 비밀번호를 초기화할까요?\n지금 접속한 기기는 나가고, 학생이 다음에 들어올 때 새 비밀번호를 정해요. (받은 편지는 그대로 남아요)')) return;
+      if (!await AK.confirm(T.roster[no].n + ' 학생의 비밀번호를 초기화할까요?\n지금 접속한 기기는 나가고, 학생이 다음에 들어올 때 새 비밀번호를 정해요. (받은 편지는 그대로 남아요)')) return;
       var up = {}; up['keys/' + no] = null; up['claim/' + no] = null;
       FB.update('classes/' + T.c, up).then(function () { toast('초기화했어요. 학생이 들어와서 새 비밀번호를 정하면 돼요.'); });
     };
@@ -204,9 +204,9 @@ function renderItems(p) {
       }, function (e) { console.warn(e); b.disabled = false; b.textContent = label; toast('만들지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.'); });
     };
   });
-  p.querySelectorAll('[data-ddel]').forEach(function (b) { b.onclick = function () { if (confirm('친구 마을에서 이 선물을 뺄까요?')) FB.remove('classes/' + T.c + '/deliv/' + b.dataset.ddel); }; });
+  p.querySelectorAll('[data-ddel]').forEach(function (b) { b.onclick = async function () { if (await AK.confirm('친구 마을에서 이 선물을 뺄까요?')) FB.remove('classes/' + T.c + '/deliv/' + b.dataset.ddel); }; });
   p.querySelectorAll('[data-hid]').forEach(function (b) { b.onclick = function () { var id = b.dataset.hid; FB.set('classes/' + T.c + '/items/' + id + '/hid', T.items[id].hid ? null : true); }; });
-  p.querySelectorAll('[data-del]').forEach(function (b) { b.onclick = function () { if (confirm('이 작품을 트리에서 완전히 뺄까요?')) FB.remove('classes/' + T.c + '/items/' + b.dataset.del); }; });
+  p.querySelectorAll('[data-del]').forEach(function (b) { b.onclick = async function () { if (await AK.confirm('이 작품을 트리에서 완전히 뺄까요?')) FB.remove('classes/' + T.c + '/items/' + b.dataset.del); }; });
 }
 
 /* 편지 신고 */
@@ -291,10 +291,10 @@ function renderMail(p) {
       };
     });
   };
-  $('msendall').onclick = function () {
+  $('msendall').onclick = async function () {
     var ids = Object.keys(T.drafts).filter(function (id) { var d = T.drafts[id]; return T.mail[id] && d != null && d.trim() && d.trim() !== T.mail[id].re; });
     if (!ids.length) return toast('새로 채운 답장이 없어요.');
-    if (!confirm('답장 ' + ids.length + '통을 보낼까요? 모두 읽어 보셨나요?')) return;
+    if (!await AK.confirm('답장 ' + ids.length + '통을 보낼까요? 모두 읽어 보셨나요?')) return;
     ids.reduce(function (pr, id) { return pr.then(function () { return sendReply(id, T.drafts[id].trim()).then(function () { delete T.drafts[id]; }); }); }, Promise.resolve())
       .then(function () { toast(ids.length + '통을 보냈어요 ✉️'); render(); }, function () { toast('일부를 보내지 못했어요. 다시 눌러 주세요.'); });
   };
@@ -313,9 +313,9 @@ function mergeBox() {
   return '<div class="mergebox"><b>🔁 명단에 학생으로 들어 있는 선생님 계정이 있어요</b><p class="muted small">그 계정으로 받은 편지·선물과 보낸 편지를 모두 이 우편함(🎓 선생님 집)으로 옮기고, 명단에서는 뺍니다. 아이들이 그 계정에 쓴 편지도 여기서 읽고 답장할 수 있어요.</p>' +
     c.map(function (no) { return '<button class="btn sm gold" data-merge="' + no + '">' + Number(no) + '번 ' + esc(T.roster[no].n) + ' → 🎓 선생님으로 바꾸기</button>'; }).join(' ') + '</div>';
 }
-function mergeTeacher(no) {
+async function mergeTeacher(no) {
   var nm = T.roster[no] ? T.roster[no].n : '';
-  if (!confirm(Number(no) + '번 "' + nm + '" 계정을 🎓 선생님 집으로 합칠까요?\n받은 편지·선물·보낸 편지가 모두 선생님 우편함으로 옮겨지고, 명단에서 ' + Number(no) + '번이 빠져요.\n(그 계정이 올린 작품은 광장 트리에 그대로 남아요)')) return;
+  if (!await AK.confirm(Number(no) + '번 "' + nm + '" 계정을 🎓 선생님 집으로 합칠까요?\n받은 편지·선물·보낸 편지가 모두 선생님 우편함으로 옮겨지고, 명단에서 ' + Number(no) + '번이 빠져요.\n(그 계정이 올린 작품은 광장 트리에 그대로 남아요)')) return;
   var P = 'classes/' + T.c + '/', TN = TEACHER_NO;
   toast('옮기는 중이에요…', 4000);
   // 1) 이 기기를 그 번호의 기기로 잡아야 그 편지함을 읽을 수 있다
@@ -407,8 +407,8 @@ function renderSet(p) {
   $('cpG').onclick = function () { navigator.clipboard.writeText(baseURL() + 'setup.html#guide').then(function () { toast('다른 선생님용 안내 주소를 복사했어요.'); }); };
   $('cpP').onclick = function () { navigator.clipboard.writeText(par).then(function () { toast('학부모 감상 주소를 복사했어요.'); }); };
   $('cpPn').onclick = function () { navigator.clipboard.writeText(parNo).then(function () { toast('이름 숨긴 감상 주소를 복사했어요.'); }); };
-  $('del').onclick = function () {
-    var v = prompt('정말 지우려면 학급 코드 ' + T.c + ' 를 입력해 주세요.');
+  $('del').onclick = async function () {
+    var v = await AK.prompt('정말 지우려면 학급 코드 ' + T.c + ' 를 입력해 주세요.');
     if (v !== T.c) return;
     var up = {}; up['classes/' + T.c] = null; up['classList/' + T.c] = null;
     var c = T.c; stop();
