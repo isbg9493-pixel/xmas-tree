@@ -1,30 +1,8 @@
 <!DOCTYPE html>
-<html lang="ko">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icons/icon-180.png">
-<meta name="apple-mobile-web-app-title" content="크리스마스트리">
-<meta name="theme-color" content="#17402f">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎄</text></svg>">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-<link rel="stylesheet" href="css/base.css?v=20261220a">
-<link rel="stylesheet" href="css/student.css?v=20261220a">
-<!-- 3D로 보기(three.js) — 누를 때만 불러온다 -->
-<script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.min.js","three/addons/":"./vendor/three/examples/jsm/"}}</script>
-<title>우리 반 크리스마스트리</title>
-</head>
-<!-- 학생 화면(아이패드): 학급 코드 → 이름 → 개인 번호 → 트리 꾸미기 / 편지함 -->
-<body>
-<div class="conn" id="conn">인터넷 연결이 끊겼어요. 다시 연결하는 중…</div>
-<div id="app" class="app"><div class="fail"><div class="fail-ico">🎄</div><p>불러오는 중…</p></div></div>
-<div id="toast" class="toast hidden"></div>
-<script src="js/appkit.js?v=20261220a" data-net="off"></script>
-<script src="js/config.js?v=20261220a"></script>
-<script src="js/common.js?v=20261220a"></script>
-<script src="js/giftpdf.js?v=20261220a"></script>
-<script type="module" src="js/fb.js?v=20261220a"></script>
-<script src="js/student.js?v=20261220a"></script>
-</body>
-</html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>우리 반 크리스마스트리 — 새 주소로 옮겼어요</title>
+<!-- 2026-12-20 크리스마스트리는 사계절 우리 반 나무(seasontree)의 겨울 안으로 옮겼다. 예전 주소(QR)로 와도 같은 학급 코드로 넘어간다. -->
+<script>function q(){var u=new URLSearchParams(location.search);u.delete('fb');var t=u.toString();return (t?'?'+t:'')+location.hash;}location.replace('../seasontree/xmas/index.html' + q());</script>
+<style>body{font:17px/1.6 -apple-system,"Apple SD Gothic Neo",sans-serif;word-break:keep-all;text-align:center;padding:48px 20px;color:#1d2a24}a{color:#0f5c3c;font-weight:700}</style>
+</head><body><p>🎄 크리스마스트리가 <b>사계절 우리 반 나무</b> 안으로 옮겼어요.</p><p><a id="go" href="../seasontree/xmas/index.html">새 주소로 가기</a></p>
+<script>document.getElementById('go').href='../seasontree/xmas/index.html'+q();</script></body></html>
