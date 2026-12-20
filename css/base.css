@@ -28,7 +28,7 @@ textarea{resize:vertical;line-height:1.6}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);background:#17402fee;color:#fff;padding:14px 22px;border-radius:14px;font-size:17px;z-index:3000;max-width:90vw;white-space:pre-line;text-align:center}
 .toast:empty{display:none}
-.conn{position:fixed;left:0;right:0;top:0;z-index:4000;background:var(--bad);color:#fff;text-align:center;font-weight:800;padding:6px;font-size:15px;transform:translateY(-100%);transition:transform .3s}
+.conn{position:fixed;left:0;right:0;top:0;z-index:4000;background:#c43c3c;color:#fff;text-align:center;font-weight:800;padding:6px;font-size:15px;transform:translateY(-100%);transition:transform .3s}
 .conn.bad{transform:none}
 .fail{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center}
 .fail-ico{font-size:80px}
