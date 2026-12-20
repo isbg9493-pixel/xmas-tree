@@ -2,3 +2,8 @@ node_modules/
 *.log
 .DS_Store
 tools/s*.png
+tools/w*.png
+tools/w*.pdf
+tools/case/
+tools/case.zip
+tools/case_art.json
